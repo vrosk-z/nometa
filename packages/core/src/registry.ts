@@ -1,6 +1,8 @@
 import { CoreError } from "./errors.js";
 import type { FormatModule } from "./format.js";
 import { jpegModule } from "./jpeg/index.js";
+import { pngModule } from "./png/index.js";
+import { webpModule } from "./webp/index.js";
 
 /**
  * Every supported format module, in detection order. Additional formats
@@ -8,7 +10,7 @@ import { jpegModule } from "./jpeg/index.js";
  * routing for free. Detection is by magic bytes, never by filename or MIME, so
  * a mislabeled upload is still handled correctly.
  */
-const MODULES: readonly FormatModule[] = [jpegModule];
+const MODULES: readonly FormatModule[] = [jpegModule, pngModule, webpModule];
 
 /** Find the module that recognizes these bytes, or throw UNSUPPORTED_FORMAT. */
 export function resolveModule(bytes: Uint8Array): FormatModule {
