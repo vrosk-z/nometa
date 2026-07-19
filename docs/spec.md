@@ -263,10 +263,21 @@ the accessible alternative.
       with changes" — sanitization policy added, PDF procedure fixed, v1
       narrowed to 5 formats, REST reduced to honest demo, verification
       de-circularized, vertical-slice phasing adopted
-- [ ] **Awaiting user approval of implementation plan (gate: no code before)**
-- [ ] Phase 1: production worker spike + JPEG vertical slice (core → worker
-      → minimal UI → download), corpus + ExifTool oracle harness
-- [ ] Phase 2: remaining formats (PNG/WebP/PDF/DOCX) + risk mapping + receipt
-- [ ] Phase 3: full UI polish (diff, batch ZIP, GPS map, states), i18n, SEO
-- [ ] Phase 4: demo REST + /developers, a11y pass, Lighthouse budget in CI
+- [x] User approved the implementation plan (2026-07-19)
+- [x] Phase 1 complete:
+      - Production worker spike — Turbopack bundles/executes module workers in
+        `next build` (Playwright-verified); no webpack fallback needed.
+      - Design tokens + responsive app shell (dark-first, WCAG nits fixed).
+      - `FormatModule` interface + magic-byte registry dispatch: formats plug
+        in as `src/<fmt>/index.ts`, `inspect`/`clean` route by signature.
+      - JPEG core (inspect/clean/verify): lossless segment-surgery per the
+        sanitization policy; orientation stub; C2PA detect.
+      - Test corpus (7 generated + 8 real-camera fixtures, sentinels) + an
+        independent ExifTool oracle. 67/67 green. Two real bugs the corpus
+        caught: XMP `dc:creator` lowercase local-name, orientation=1 receipt.
+- [ ] Phase 2 (in progress): PNG / WebP / PDF / DOCX modules, each with its own
+      fixtures + ExifTool/qpdf/xmldom oracle, wired into the registry as landed.
+- [ ] Phase 3: full UI (batch dropzone → worker → report → clean → download),
+      diff, batch ZIP, GPS map, loading/error/empty states, i18n (ru/en), SEO
+- [ ] Phase 4: demo REST (4 MB cap) + /developers, a11y pass, Lighthouse budget
 - [ ] Phase 5: README, screenshots, demo video, Vercel deploy
