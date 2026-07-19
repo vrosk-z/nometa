@@ -9,6 +9,7 @@
 		"ignoreUnknown": false,
 		"includes": [
 			"**",
+			"!**/test/fixtures/**/ground-truth",
 			"!**/test/fixtures/ground-truth",
 			"!**/test/fixtures/manifest.json"
 		]

@@ -1,3 +1,4 @@
+import { docxModule } from "./docx/index.js";
 import { CoreError } from "./errors.js";
 import type { FormatModule } from "./format.js";
 import { jpegModule } from "./jpeg/index.js";
@@ -16,6 +17,7 @@ const MODULES: readonly FormatModule[] = [
 	pngModule,
 	webpModule,
 	pdfModule,
+	docxModule,
 ];
 
 /** Find the module that recognizes these bytes, or throw UNSUPPORTED_FORMAT. */

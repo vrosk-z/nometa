@@ -70,6 +70,8 @@ export const RetainReasonSchema = z.enum([
 	"rendering",
 	"user-choice",
 	"provenance-kept",
+	/** Present in the file but not cleanable by the current version. */
+	"unsupported",
 ]);
 export type RetainReason = z.infer<typeof RetainReasonSchema>;
 
