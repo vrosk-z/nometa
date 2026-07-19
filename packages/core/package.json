@@ -1,19 +1,19 @@
 {
-  "name": "@maralys/core",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
-  "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest"
-  },
-  "dependencies": {
-    "@xmldom/xmldom": "^0.9.10",
-    "exifreader": "^4.41.3",
-    "fflate": "^0.8.3",
-    "zod": "^4.4.3"
-  }
+	"name": "@maralys/core",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"test": "vitest run",
+		"test:watch": "vitest"
+	},
+	"dependencies": {
+		"@xmldom/xmldom": "^0.9.10",
+		"exifreader": "^4.41.3",
+		"fflate": "^0.8.3",
+		"zod": "^4.4.3"
+	}
 }
