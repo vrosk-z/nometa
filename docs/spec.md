@@ -102,6 +102,10 @@ processing core, not an HTTP hop:
 - `app/api/v1/*` — consumer #2: the same core mounted as stateless REST
   (`POST /inspect` → report JSON, `POST /clean` → cleaned file) for
   automation and ecosystem integration. Opt-in by design; stores nothing.
+  **Honest limit:** Vercel functions cap request/response bodies at 4.5 MB —
+  the deployed API is a clearly-labeled demo (≤4 MB, 413 beyond, rate-limited,
+  no batch); `/developers` documents the limit and that self-hosting lifts it.
+  Node runtime (`runtime = 'nodejs'`), raw binary body over multipart.
 
 Ecosystem integration paths: other Maralys services either import the core as
 an npm package in their own frontend (still client-side, e.g. share.maralys.com
@@ -132,12 +136,18 @@ Node runtime, not only in the browser.
   EXIF-only and dead.)
 - **Strip JPEG/PNG/WebP: own byte-surgery, no library** — lossless
   container-level filtering (JPEG APP-segment walk, PNG chunk keep-list,
-  WebP RIFF filter with VP8X-flag + RIFF-size fixup). Allow-list based so
-  unknown segments (e.g. C2PA) are dropped too. Canvas re-encode is the
-  anti-pattern: recompression, orientation flips, breaks Node reuse.
-- **PDF: `pdf-lib@1.17.1`** — lossless object-graph rewrite. Known traps:
-  `setProducer('')` mandatory (re-injects "pdf-lib" otherwise); XMP requires
-  explicit `/Metadata` deletion from the catalog, load+save is not enough.
+  WebP RIFF filter with VP8X-flag + RIFF-size fixup) governed by the
+  sanitization policy below — NOT a blind "drop everything unknown" filter.
+  Canvas re-encode is the anti-pattern: recompression, orientation flips,
+  breaks Node reuse.
+- **PDF: `pdf-lib@1.17.1`** — content-preserving rewrite (pages not
+  rasterized), NOT "lossless": full reserialization, invalidates signatures.
+  Correct procedure: load with `updateMetadata: false` (else pdf-lib injects
+  Producer/ModDate itself), explicitly delete Info dict entries, remove the
+  XMP `/Metadata` catalog reference AND the referenced stream object (else
+  pdf-lib serializes the orphan anyway). Encrypted/signed PDFs: detect and
+  reject/flag, not silently mangle. v1 covers Info dict + catalog XMP only;
+  attachments/embedded-image metadata are documented as out of scope.
 - **OPC (DOCX/XLSX/PPTX) + ZIP output: `fflate@0.8.3`** — active, streaming,
   typed-array native. Cleaned files go into the ZIP with ZipPassThrough
   (stored, no re-deflate). OPC sanitize covers docProps/*, comments, RSIDs,
@@ -162,17 +172,80 @@ Node runtime, not only in the browser.
   iPhone MOV GPS can survive copy-mode. Roadmap: mp4box.js atom surgery.
 - MP3/FLAC/SVG/GIF: cheap adds, in scope if time permits, else roadmap.
 
-## Format support (v1)
+## Sanitization policy (v1) — the cleaning contract
+
+"Remove metadata" is underspecified; this policy is what we promise instead
+of "all metadata is mathematically absent":
+
+1. **Privacy metadata — removed:** GPS, device make/model/serial, author/
+   company/software identity, XMP/IPTC descriptive fields, document
+   properties, comment & tracked-change *author identities*, timestamps
+   (user-selectable), embedded thumbnails.
+2. **Rendering metadata — preserved:** orientation (kept as a minimal EXIF
+   stub when ≠ default, disclosed in the receipt — stripping it visibly
+   rotates photos), ICC/color profiles, HDR/animation data.
+3. **Provenance (C2PA) — explicit:** detected and shown; removed only with
+   an explicit user choice, never silently as "unknown segment".
+4. **Content-changing operations — opt-in only:** removing comments,
+   accepting/rejecting tracked changes (DOCX "accepted" changes remain in
+   XML — blanking authors ≠ removing text; UI says so honestly).
+5. **Unknown segments/chunks — removed but disclosed** in the report by name.
+6. **Cleaning receipt:** every cleaned file gets a report of removed fields,
+   retained fields *with reasons*, warnings, and the verification result;
+   schema- and policy-versioned.
+
+UI claim wording: "supported privacy metadata removed and verified", not
+"proof nothing remains". Risk copy states facts + consequences ("contains
+exact coordinates near Kazan — a recipient can map the exact point"), never
+overclaims inference ("your home address").
+
+## Format support (v1 — committed, nothing "if time permits")
 
 | Format | Read + risks | Strip | Notes |
 |---|---|---|---|
-| JPEG | yes | yes, lossless | APP-segment allow-list walk |
-| PNG | yes | yes, lossless | chunk keep-list (keep tRNS!; XMP hides in iTXt) |
+| JPEG | yes | yes, lossless | APP-segment walk per policy |
+| PNG | yes | yes, lossless | chunk keep-list (keep tRNS; XMP hides in iTXt) |
 | WebP | yes | yes, lossless | RIFF filter + VP8X/size fixup |
-| PDF | yes | yes, lossless | Info dict + /Metadata delete via pdf-lib |
-| DOCX/XLSX/PPTX | yes | yes, lossless | OPC repack via fflate, recursive embedded images |
-| HEIC | yes | lossy opt-in | "convert to clean JPEG" with explicit warning |
-| Video | no | no | out of scope v1, in roadmap (mp4box.js) |
+| PDF | yes | yes, content-preserving | Info + catalog XMP; signed/encrypted → flagged |
+| DOCX | yes | yes, lossless | OPC repack, embedded images, comments/changes opt-in |
+| HEIC | yes | no (v1) | inspect + risks only; convert-to-JPEG → roadmap |
+
+Roadmap (explicitly out of committed v1): XLSX/PPTX, HEIC conversion,
+MP3/FLAC/GIF/SVG, video (mp4box.js atom surgery), in-place HEIF box surgery.
+
+## Verification & safety
+
+- **Independent oracle in CI:** cleaned outputs cross-checked with ExifTool
+  (runs on the Arch host), not only our own parser — same-parser re-scan is
+  circular. Fixtures carry unique sentinel values grepped in raw output bytes.
+- **Content invariants:** image payload byte-identity (scan/IDAT segments),
+  decode checks, PDF/DOCX open checks; corpus includes malformed, truncated,
+  signed, encrypted, animated, color-profiled samples.
+- **Hostile input handling:** magic-byte sniffing (not extensions), OPC
+  zip-bomb limits (expanded size / entry count / ratio), worker deadlines +
+  cancellation, per-file failure isolation (one bad file ≠ dead batch),
+  safe filename rendering.
+- **Memory model:** worker pool starts at 2 (cap 4), queue backpressure,
+  per-file and aggregate byte limits, cleaned ArrayBuffers transferred (not
+  cloned) back; streaming ZIP to FSA writable on Chromium, capped blob
+  fallback elsewhere; `showSaveFilePicker()` called inside the user gesture.
+- **Privacy guarantees as tests:** E2E asserts zero network requests carrying
+  file bytes; strict CSP; no analytics with filenames/coordinates/metadata.
+- **Licensing:** ExifReader is MPL-2.0 (notice obligations); verify
+  offline-geocode-city bundled-dataset redistribution terms before adopting —
+  if unclear, embed a directly-licensed smaller dataset (Natural Earth).
+- **Known engineering risk:** Next 16.2 Turbopack has an open regression with
+  `new Worker(new URL(...))` in production builds — phase 1 starts with a
+  production worker spike; pin the working patch version, `next build
+  --webpack` as documented fallback. ExifReader XMP in workers/Node needs an
+  injected XML parser (@xmldom/xmldom).
+
+## GPS visualization (offline, hard requirement)
+
+Coarse offline context map — bundled Natural Earth country outlines + local
+pin (not a street map; no tile servers, coordinates never leave the browser) +
+offline-geocode-city for country/city naming. Textual coordinates + city as
+the accessible alternative.
 
 ## Non-goals (v1)
 
@@ -186,9 +259,14 @@ Node runtime, not only in the browser.
 - [x] Next.js scaffold on Arch (~/maralys-meta), git baseline
 - [x] Library research → packages pinned (see Technical decisions)
 - [x] Design tokens from paste/share.maralys.com → docs/design.md
+- [x] Cross-model architecture review (GPT-5.6, 2026-07-19): verdict "ship
+      with changes" — sanitization policy added, PDF procedure fixed, v1
+      narrowed to 5 formats, REST reduced to honest demo, verification
+      de-circularized, vertical-slice phasing adopted
 - [ ] **Awaiting user approval of implementation plan (gate: no code before)**
-- [ ] Core: parse worker + risk mapping + UI
-- [ ] Strip engines per format + before/after diff (re-scan proof)
-- [ ] Batch ZIP, i18n, SEO pages, error/empty states
-- [ ] REST /api/v1 (inspect, clean) + /developers page
-- [ ] README, screenshots, demo video, deploy
+- [ ] Phase 1: production worker spike + JPEG vertical slice (core → worker
+      → minimal UI → download), corpus + ExifTool oracle harness
+- [ ] Phase 2: remaining formats (PNG/WebP/PDF/DOCX) + risk mapping + receipt
+- [ ] Phase 3: full UI polish (diff, batch ZIP, GPS map, states), i18n, SEO
+- [ ] Phase 4: demo REST + /developers, a11y pass, Lighthouse budget in CI
+- [ ] Phase 5: README, screenshots, demo video, Vercel deploy
