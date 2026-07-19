@@ -116,26 +116,63 @@ Node runtime, not only in the browser.
 - Next.js 16 (App Router) + TypeScript strict + Tailwind 4 — assignment
   requires Next.js + TS; scaffolded with create-next-app.
 - All parsing/stripping client-side in Web Workers. No backend for file
-  processing at all; the server only serves static/SSR pages.
+  processing at all; the server only serves static/SSR pages and the opt-in
+  REST endpoints (same core).
 - i18n: ru + en, localized routes (`/ru/...`, `/en/...`) for SEO.
 - SEO pages: landing, per-format explainers ("what is EXIF"), FAQ — public,
   indexable, localized.
 - Deploy: Vercel.
-- Libraries: TBD — pending library research (read: exifr vs exifreader;
-  strip: manual JPEG APP-segment / PNG chunk filtering, pdf-lib, fflate for
-  DOCX+ZIP). Decision recorded here once verified.
+
+### Libraries (verified via registry.npmjs.org / api.github.com, 2026-07-19)
+
+- **Read (all formats): `exifreader@4.41.3`** — published 2026-07-18, the
+  only actively maintained reader; JPEG/PNG/WebP/HEIC/AVIF/TIFF/GIF with
+  EXIF/GPS/IPTC/XMP/ICC + thumbnails; browser-native, isomorphic, ~4KB
+  tree-shaken. (exifr is faster but npm-stale since 2021; piexifjs is
+  EXIF-only and dead.)
+- **Strip JPEG/PNG/WebP: own byte-surgery, no library** — lossless
+  container-level filtering (JPEG APP-segment walk, PNG chunk keep-list,
+  WebP RIFF filter with VP8X-flag + RIFF-size fixup). Allow-list based so
+  unknown segments (e.g. C2PA) are dropped too. Canvas re-encode is the
+  anti-pattern: recompression, orientation flips, breaks Node reuse.
+- **PDF: `pdf-lib@1.17.1`** — lossless object-graph rewrite. Known traps:
+  `setProducer('')` mandatory (re-injects "pdf-lib" otherwise); XMP requires
+  explicit `/Metadata` deletion from the catalog, load+save is not enough.
+- **OPC (DOCX/XLSX/PPTX) + ZIP output: `fflate@0.8.3`** — active, streaming,
+  typed-array native. Cleaned files go into the ZIP with ZipPassThrough
+  (stored, no re-deflate). OPC sanitize covers docProps/*, comments, RSIDs,
+  tracked-change authors incl. headers/footers; note: accepted tracked
+  changes remain in document.xml — blanking authors ≠ removing text (document
+  this honestly in UI).
+- **Reverse geocoding: `offline-geocode-city`** — fully offline embedded
+  dataset (~217KB), country+city precision; a network geocode of user GPS
+  would leak exactly what the app protects. Version to confirm at install.
+- **Workers:** pool of `hardwareConcurrency` (cap 4-8), transfer the File
+  handle into the worker, `.arrayBuffer()` there; pure buffer→buffer strip
+  routines. Streaming ZIP: peak memory ≈ pool_size × file_size.
+- **Saving:** File System Access API on Chromium, `<a download>` + ZIP
+  fallback elsewhere (FSA is Chromium-only, 2026).
+
+### Format verdicts (from library research)
+
+- HEIC: read + risk display in v1 (exifreader); strip only via explicit lossy
+  "convert to clean JPEG" with a warning — in-place ISOBMFF box surgery
+  deferred to roadmap.
+- Video (MP4/MOV): out of v1 — ffmpeg.wasm is 31MB + needs COOP/COEP, and
+  iPhone MOV GPS can survive copy-mode. Roadmap: mp4box.js atom surgery.
+- MP3/FLAC/SVG/GIF: cheap adds, in scope if time permits, else roadmap.
 
 ## Format support (v1)
 
-| Format | Read | Strip | Notes |
+| Format | Read + risks | Strip | Notes |
 |---|---|---|---|
-| JPEG | yes | yes, lossless | drop APP1/APP13 segments, keep image bytes |
-| PNG | yes | yes, lossless | filter tEXt/zTXt/iTXt/eXIf chunks |
-| WebP | yes | yes, lossless | filter EXIF/XMP RIFF chunks |
-| PDF | yes | yes | Info dict + XMP stream via pdf-lib |
-| DOCX/XLSX/PPTX | yes | yes | rewrite docProps/*.xml in OPC package |
-| HEIC | TBD | TBD | pending library research |
-| Video | no | no | out of scope v1, listed in roadmap |
+| JPEG | yes | yes, lossless | APP-segment allow-list walk |
+| PNG | yes | yes, lossless | chunk keep-list (keep tRNS!; XMP hides in iTXt) |
+| WebP | yes | yes, lossless | RIFF filter + VP8X/size fixup |
+| PDF | yes | yes, lossless | Info dict + /Metadata delete via pdf-lib |
+| DOCX/XLSX/PPTX | yes | yes, lossless | OPC repack via fflate, recursive embedded images |
+| HEIC | yes | lossy opt-in | "convert to clean JPEG" with explicit warning |
+| Video | no | no | out of scope v1, in roadmap (mp4box.js) |
 
 ## Non-goals (v1)
 
@@ -147,9 +184,11 @@ Node runtime, not only in the browser.
 
 - [x] Idea chosen, competitor analysis done (2026-07-19)
 - [x] Next.js scaffold on Arch (~/maralys-meta), git baseline
-- [ ] Library research → pin exact packages
-- [ ] Design tokens from paste/share.maralys.com
+- [x] Library research → packages pinned (see Technical decisions)
+- [x] Design tokens from paste/share.maralys.com → docs/design.md
+- [ ] **Awaiting user approval of implementation plan (gate: no code before)**
 - [ ] Core: parse worker + risk mapping + UI
-- [ ] Strip engines per format + before/after diff
+- [ ] Strip engines per format + before/after diff (re-scan proof)
 - [ ] Batch ZIP, i18n, SEO pages, error/empty states
+- [ ] REST /api/v1 (inspect, clean) + /developers page
 - [ ] README, screenshots, demo video, deploy
