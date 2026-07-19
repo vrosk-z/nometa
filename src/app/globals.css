@@ -1,26 +1,141 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+:root,
+[data-theme="dark"] {
+	color-scheme: dark;
+	--bg: #000;
+	--surface: #09090a;
+	--surface-2: #111113;
+	--surface-3: #1a1a1d;
+	--surface-hover: #202024;
+	--text: #f4f4f5;
+	--muted: #f4f4f599;
+	--faint: #f4f4f557;
+	--line: #1515191f;
+	--line-strong: #15151938;
+	--accent: #2f6bff;
+	--accent-hover: #4d7cf4;
+	--accent-soft: #2f6bff2e;
+	--accent-text: #fff;
+	--accent-strong: #1f56df;
+	--secondary: #f4f4f5;
+	--secondary-text: #08080a;
+	--secondary-hover: #dedee2;
+	--success: #48d597;
+	--warning: #f4c15d;
+	--danger: #ff6868;
+	--code-bg: #030303;
+	--code-surface: #080809;
+	--code-text: #d9d9df;
+	--shadow-page: none;
+	--shadow-panel: none;
+	--radius-small-value: 8px;
+	--radius-compact-value: 10px;
+	--radius-control-value: 13px;
+	--radius-card-value: 18px;
+	--radius-shell-value: 24px;
+	--radius-pill-value: 999px;
+	--font-family-sans:
+		"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+		sans-serif;
+	--font-family-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+	--focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+	--transition-standard: 150ms;
+}
+
+[data-theme="light"] {
+	color-scheme: light;
+	--bg: #f4f4f5;
+	--surface: #fff;
+	--surface-2: #e9e9eb;
+	--surface-3: #dedee1;
+	--surface-hover: #d5d5d8;
+	--text: #151519;
+	--muted: #151519a3;
+	--faint: #1515196b;
+	--line: #d2d2d7;
+	--line-strong: #b9bbc3;
+	--accent: #0074e4;
+	--accent-hover: #0869c6;
+	--accent-soft: #0074e41a;
+	--accent-text: #fff;
+	--success: #188657;
+	--warning: #9a6800;
+	--danger: #d63d3d;
+	--shadow-page: 0 24px 70px #1919201c;
+	--shadow-panel: 0 22px 54px #0f172a12;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+	--color-bg: var(--bg);
+	--color-surface: var(--surface);
+	--color-surface-2: var(--surface-2);
+	--color-surface-3: var(--surface-3);
+	--color-surface-hover: var(--surface-hover);
+	--color-text: var(--text);
+	--color-muted: var(--muted);
+	--color-faint: var(--faint);
+	--color-line: var(--line);
+	--color-line-strong: var(--line-strong);
+	--color-accent: var(--accent);
+	--color-accent-hover: var(--accent-hover);
+	--color-accent-soft: var(--accent-soft);
+	--color-accent-text: var(--accent-text);
+	--color-accent-strong: var(--accent-strong);
+	--color-secondary: var(--secondary);
+	--color-secondary-text: var(--secondary-text);
+	--color-secondary-hover: var(--secondary-hover);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--color-danger: var(--danger);
+	--color-code-bg: var(--code-bg);
+	--color-code-surface: var(--code-surface);
+	--color-code-text: var(--code-text);
+	--font-sans: var(--font-family-sans);
+	--font-mono: var(--font-family-mono);
+	--radius-small: var(--radius-small-value);
+	--radius-compact: var(--radius-compact-value);
+	--radius-control: var(--radius-control-value);
+	--radius-card: var(--radius-card-value);
+	--radius-shell: var(--radius-shell-value);
+	--radius-pill: var(--radius-pill-value);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+	box-sizing: border-box;
+}
+
+html {
+	min-height: 100%;
+	background: var(--bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+	min-height: 100%;
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font-family-sans);
+	font-weight: 400;
+}
+
+a,
+button,
+input,
+textarea,
+select {
+	transition-duration: var(--transition-standard);
+	transition-property:
+		background-color, border-color, color, opacity, transform;
+	transition-timing-function: ease;
+}
+
+:where(a, button, input, textarea, select):focus-visible {
+	outline: none;
+	box-shadow: var(--focus-ring);
+}
+
+::selection {
+	background: var(--accent-soft);
+	color: var(--text);
 }

@@ -20,6 +20,9 @@
 # production
 /build
 
+# local spikes and screenshots
+/.spike/
+
 # misc
 .DS_Store
 *.pem
