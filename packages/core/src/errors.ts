@@ -4,7 +4,11 @@ export type CoreErrorCode =
 	| "MALFORMED_INPUT"
 	| "UNEXPECTED_EOF"
 	| "TRUNCATED_SEGMENT"
-	| "INVALID_SEGMENT_LENGTH";
+	| "INVALID_SEGMENT_LENGTH"
+	// Container formats (PDF/DOCX):
+	| "ENCRYPTED"
+	| "ZIP_BOMB"
+	| "INVALID_STRUCTURE";
 
 /**
  * Typed error for all core failures. Every parser boundary throws this with a

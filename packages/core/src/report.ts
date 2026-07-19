@@ -92,6 +92,13 @@ export type CleanReceipt = z.infer<typeof CleanReceiptSchema>;
 export const CleanOptionsSchema = z.object({
 	removeC2pa: z.boolean().default(false),
 	keepTimestamps: z.boolean().default(false),
+	/**
+	 * DOCX/OOXML: comments and tracked changes are user *content*, not metadata.
+	 * Removing them is a destructive editorial op that requires explicit consent;
+	 * default false means author identities are stripped but the content stays.
+	 */
+	removeComments: z.boolean().default(false),
+	acceptTrackedChanges: z.boolean().default(false),
 });
 export type CleanOptions = z.input<typeof CleanOptionsSchema>;
 export type ResolvedCleanOptions = z.output<typeof CleanOptionsSchema>;
