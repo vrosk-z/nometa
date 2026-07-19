@@ -240,8 +240,12 @@ describe("corpus: malformed inputs", () => {
 	// as an opaque scan tail and never requires a trailing EOI (FF D9), so a file
 	// missing only its EOI is still cleanable — rejecting it would drop support
 	// for the many real JPEGs that lack EOI. See report.
+	//
+	// garbage.jpg is random bytes with no SOI, so magic-byte routing in the
+	// registry rejects it as UNSUPPORTED_FORMAT before the JPEG parser runs —
+	// the honest answer ("we don't recognize this file"), not NO_SOI.
 	const EXPECT: Record<string, string | null> = {
-		"jpeg/generated/malformed/garbage.jpg": "NO_SOI",
+		"jpeg/generated/malformed/garbage.jpg": "UNSUPPORTED_FORMAT",
 		"jpeg/generated/malformed/truncated.jpg": "TRUNCATED_SEGMENT",
 		"jpeg/generated/malformed/no-eoi.jpg": null,
 	};

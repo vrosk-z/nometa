@@ -1,5 +1,4 @@
-import { inspectJpeg } from "./jpeg/read.js";
-import { stripJpeg } from "./jpeg/strip.js";
+import { resolveModule } from "./registry.js";
 import {
 	type CleanOptions,
 	CleanOptionsSchema,
@@ -9,10 +8,16 @@ import {
 	SCHEMA_VERSION,
 	summarizeRisks,
 } from "./report.js";
-import { verifyJpeg } from "./verify.js";
 
 export type { CoreErrorCode } from "./errors.js";
 export { CoreError } from "./errors.js";
+export type {
+	FormatModule,
+	InspectResult,
+	StripResult,
+	VerifyResult,
+} from "./format.js";
+export { supportedFormats } from "./registry.js";
 export type {
 	Category,
 	CleanOptions,
@@ -41,18 +46,22 @@ export {
 	SeveritySchema,
 	summarizeRisks,
 } from "./report.js";
-export type { VerifyResult } from "./verify.js";
 
-/** Inspect a JPEG buffer and return a versioned metadata report. */
+/**
+ * Inspect a file buffer and return a versioned metadata report. The format is
+ * detected from the bytes themselves (magic bytes), not a filename or MIME.
+ * Throws CoreError("UNSUPPORTED_FORMAT") when no module recognizes the input.
+ */
 export async function inspect(
 	bytes: Uint8Array,
 	_opts?: { filename?: string },
 ): Promise<MetadataReport> {
-	const { entries } = inspectJpeg(bytes);
+	const module = resolveModule(bytes);
+	const { entries } = await module.inspect(bytes);
 	return {
 		schemaVersion: SCHEMA_VERSION,
 		policyVersion: POLICY_VERSION,
-		format: "jpeg",
+		format: module.format,
 		byteLength: bytes.byteLength,
 		entries,
 		riskSummary: summarizeRisks(entries),
@@ -60,17 +69,18 @@ export async function inspect(
 }
 
 /**
- * Strip privacy metadata from a JPEG per the sanitization policy, then verify
- * the result by re-inspecting the cleaned bytes. Returns the cleaned buffer and
- * a schema-/policy-versioned receipt.
+ * Strip privacy metadata per the sanitization policy, then verify the result by
+ * re-inspecting the cleaned bytes. Returns the cleaned buffer and a schema-/
+ * policy-versioned receipt. Format is detected from the bytes.
  */
 export async function clean(
 	bytes: Uint8Array,
 	options?: CleanOptions,
 ): Promise<{ bytes: Uint8Array; receipt: CleanReceipt }> {
 	const resolved = CleanOptionsSchema.parse(options ?? {});
-	const result = stripJpeg(bytes, resolved);
-	const { verified, leftovers } = verifyJpeg(result.bytes);
+	const module = resolveModule(bytes);
+	const result = await module.strip(bytes, resolved);
+	const { verified, leftovers } = await module.verify(result.bytes);
 
 	const warnings = [...result.warnings];
 	for (const leftover of leftovers) {
