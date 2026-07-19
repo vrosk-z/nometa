@@ -184,7 +184,11 @@ const XMP_FIELDS: FieldMap[] = [
 		risk: { severity: "low", code: "SOFTWARE" },
 	},
 	{
-		tag: "Creator",
+		// ExifReader strips the namespace and keeps the XMP local name verbatim;
+		// dc:creator / dc:rights are lowercase per the XMP standard (only
+		// xmp:CreatorTool is capitalized). Matching "Creator"/"Rights" here would
+		// never fire, silently missing XMP author identity.
+		tag: "creator",
 		id: "author.xmp",
 		key: "author.name",
 		label: "Author (XMP)",
@@ -192,7 +196,7 @@ const XMP_FIELDS: FieldMap[] = [
 		risk: { severity: "high", code: "AUTHOR_IDENTITY" },
 	},
 	{
-		tag: "Rights",
+		tag: "rights",
 		id: "author.rights",
 		key: "author.copyright",
 		label: "Rights (XMP)",

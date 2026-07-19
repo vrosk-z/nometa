@@ -165,8 +165,18 @@ export function stripJpeg(
 	const warnings: string[] = [];
 
 	for (const entry of inventory) {
-		if (entry.key === "icc" || entry.key === "orientation") {
+		if (entry.key === "icc") {
 			retained.push({ ...entry, retainReason: "rendering" });
+		} else if (entry.key === "orientation") {
+			// The orientation tag only physically survives when a stub is written
+			// (orientation !== 1). When orientation === 1 the whole EXIF block is
+			// dropped and no stub replaces it, so the tag is gone from the output —
+			// report it as removed instead of claiming a retention that isn't there.
+			if (needsOrientationStub) {
+				retained.push({ ...entry, retainReason: "rendering" });
+			} else {
+				removed.push(entry);
+			}
 		} else if (entry.key === "c2pa") {
 			if (options.removeC2pa) {
 				removed.push(entry);
