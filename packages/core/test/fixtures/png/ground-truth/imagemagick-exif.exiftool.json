@@ -1,0 +1,12 @@
+{
+ "Composite:ImageSize": "16x16",
+ "Composite:Megapixels": 0.000256,
+ "EXIF:Artist": "SENTINEL_RAWEXIF_PNG",
+ "PNG:BitDepth": 8,
+ "PNG:ColorType": "RGB",
+ "PNG:Compression": "Deflate/Inflate",
+ "PNG:Filter": "Adaptive",
+ "PNG:ImageHeight": 16,
+ "PNG:ImageWidth": 16,
+ "PNG:Interlace": "Noninterlaced"
+}

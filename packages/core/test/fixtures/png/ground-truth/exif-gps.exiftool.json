@@ -1,0 +1,21 @@
+{
+ "Composite:GPSLatitude": "55 deg 45' 0.00\" N",
+ "Composite:GPSLongitude": "49 deg 6' 0.00\" E",
+ "Composite:GPSPosition": "55 deg 45' 0.00\" N, 49 deg 6' 0.00\" E",
+ "Composite:ImageSize": "16x16",
+ "Composite:Megapixels": 0.000256,
+ "EXIF:Artist": "SENTINEL_EXIF_ARTIST_PNG",
+ "EXIF:GPSLatitude": "55 deg 45' 0.00\"",
+ "EXIF:GPSLatitudeRef": "North",
+ "EXIF:GPSLongitude": "49 deg 6' 0.00\"",
+ "EXIF:GPSLongitudeRef": "East",
+ "EXIF:GPSVersionID": "2.3.0.0",
+ "EXIF:YCbCrPositioning": "Centered",
+ "PNG:BitDepth": 8,
+ "PNG:ColorType": "RGB",
+ "PNG:Compression": "Deflate/Inflate",
+ "PNG:Filter": "Adaptive",
+ "PNG:ImageHeight": 16,
+ "PNG:ImageWidth": 16,
+ "PNG:Interlace": "Noninterlaced"
+}
