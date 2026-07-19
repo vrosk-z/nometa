@@ -275,8 +275,12 @@ the accessible alternative.
       - Test corpus (7 generated + 8 real-camera fixtures, sentinels) + an
         independent ExifTool oracle. 67/67 green. Two real bugs the corpus
         caught: XMP `dc:creator` lowercase local-name, orientation=1 receipt.
-- [ ] Phase 2 (in progress): PNG / WebP / PDF / DOCX modules, each with its own
-      fixtures + ExifTool/qpdf/xmldom oracle, wired into the registry as landed.
+- [x] Phase 2 complete: PNG / WebP / PDF / DOCX modules wired into the registry,
+      each with fixtures + independent oracle (ExifTool / qpdf / xmldom).
+      162 tests green. Notable catches during review: APNG chunks preserved
+      (animation is content), PDF signature listed as retained not removed,
+      pdf-lib orphan XMP stream deletion, "unsupported" retain reason added,
+      fflate ZIP mtime pinned to 1980 (no wall-clock leak).
 - [ ] Phase 3: full UI (batch dropzone → worker → report → clean → download),
       diff, batch ZIP, GPS map, loading/error/empty states, i18n (ru/en), SEO
 - [ ] Phase 4: demo REST (4 MB cap) + /developers, a11y pass, Lighthouse budget
