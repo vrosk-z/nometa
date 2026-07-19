@@ -1,0 +1,10 @@
+[
+  {
+    "SourceFile": "jpeg/generated/malformed/garbage.jpg",
+    "ExifTool:ExifToolVersion": 13.55,
+    "ExifTool:Error": "File format error",
+    "File:FileName": "garbage.jpg",
+    "File:Directory": "jpeg/generated/malformed",
+    "File:FileSize": "2.0 kB"
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "SourceFile": "jpeg/generated/xmp-iptc.jpg",
+    "ExifTool:ExifToolVersion": 13.55,
+    "File:FileName": "xmp-iptc.jpg",
+    "File:Directory": "jpeg/generated",
+    "File:FileSize": "3.6 kB",
+    "File:FileType": "JPEG",
+    "File:FileTypeExtension": "jpg",
+    "File:MIMEType": "image/jpeg",
+    "File:CurrentIPTCDigest": "8f04be8e425288da8c50f05d654d57aa",
+    "File:ImageWidth": 64,
+    "File:ImageHeight": 64,
+    "File:EncodingProcess": "Baseline DCT, Huffman coding",
+    "File:BitsPerSample": 8,
+    "File:ColorComponents": 3,
+    "File:YCbCrSubSampling": "YCbCr4:2:0 (2 2)",
+    "JFIF:JFIFVersion": 1.01,
+    "JFIF:ResolutionUnit": "None",
+    "JFIF:XResolution": 1,
+    "JFIF:YResolution": 1,
+    "IPTC:By-line": "SENTINEL_IPTC_7F3A",
+    "IPTC:City": "Paris",
+    "IPTC:Caption-Abstract": "Maralys test caption",
+    "IPTC:ApplicationRecordVersion": 4,
+    "XMP:XMPToolkit": "Image::ExifTool 13.55",
+    "XMP:Creator": [
+      "SENTINEL_XMP_7F3A"
+    ],
+    "XMP:CreatorTool": "SENTINEL_XMPTOOL_7F3A",
+    "Composite:ImageSize": "64x64",
+    "Composite:Megapixels": 0.004
+  }
+]

@@ -1,0 +1,185 @@
+{
+  "description": "JPEG test-fixture corpus for Maralys Meta core (metadata inspector/remover). Each entry lists the fixture's relative path (from packages/core/test/fixtures/), its origin, the metadata classes it carries, and any sentinel strings embedded for round-trip assertions. Ground truth for every fixture lives in ground-truth/<name>.exiftool.json (produced by `exiftool -json -G -struct`, with volatile file-system fields stripped and paths relativized). Generated fixtures are committed; external fixtures are gitignored and fetched via fetch-external.sh.",
+  "exiftoolVersion": "13.55",
+  "generatedBaseImage": "64x64 via ImageMagick 7, quality 85",
+  "sentinels": {
+    "SENTINEL_ARTIST_7F3A": "EXIF Artist / IFD0",
+    "SENTINEL_COPYRIGHT_7F3A": "EXIF Copyright / IFD0",
+    "SENTINEL_SERIAL_7F3A": "EXIF SerialNumber / ExifIFD",
+    "SENTINEL_LENSSERIAL_7F3A": "EXIF LensSerialNumber / ExifIFD",
+    "SENTINEL_XMP_7F3A": "XMP dc:creator",
+    "SENTINEL_XMPTOOL_7F3A": "XMP xmp:CreatorTool",
+    "SENTINEL_IPTC_7F3A": "IPTC By-line",
+    "SENTINEL_COMMENT_7F3A": "JPEG COM segment"
+  },
+  "fixtures": [
+    {
+      "path": "jpeg/generated/gps-full.jpg",
+      "origin": "generated",
+      "bytes": 1308,
+      "classes": ["gps", "author", "copyright", "make", "model", "software", "datetime", "thumbnail"],
+      "sentinels": ["SENTINEL_ARTIST_7F3A", "SENTINEL_COPYRIGHT_7F3A"],
+      "notes": "GPS lat/lon/alt (Paris, 48.8566N 2.3522E, 35m), DateTimeOriginal, Make/Model/Software, embedded IFD1 thumbnail."
+    },
+    {
+      "path": "jpeg/generated/orientation-6.jpg",
+      "origin": "generated",
+      "bytes": 753,
+      "classes": ["orientation 6", "gps", "author", "make", "model"],
+      "sentinels": ["SENTINEL_ARTIST_7F3A"],
+      "notes": "Orientation=6 (Rotate 90 CW) + GPS + artist sentinel. Tests orientation-stub preservation while stripping GPS."
+    },
+    {
+      "path": "jpeg/generated/serial.jpg",
+      "origin": "generated",
+      "bytes": 529,
+      "classes": ["serial", "make", "model"],
+      "sentinels": ["SENTINEL_SERIAL_7F3A", "SENTINEL_LENSSERIAL_7F3A"],
+      "notes": "Make/Model + SerialNumber + LensSerialNumber."
+    },
+    {
+      "path": "jpeg/generated/xmp-iptc.jpg",
+      "origin": "generated",
+      "bytes": 3587,
+      "classes": ["xmp", "iptc"],
+      "sentinels": ["SENTINEL_XMP_7F3A", "SENTINEL_XMPTOOL_7F3A", "SENTINEL_IPTC_7F3A"],
+      "notes": "XMP (xmp:CreatorTool, dc:creator) + IPTC (By-line, City=Paris, Caption-Abstract)."
+    },
+    {
+      "path": "jpeg/generated/comment.jpg",
+      "origin": "generated",
+      "bytes": 436,
+      "classes": ["comment"],
+      "sentinels": ["SENTINEL_COMMENT_7F3A"],
+      "notes": "JPEG COM segment only."
+    },
+    {
+      "path": "jpeg/generated/icc-gps.jpg",
+      "origin": "generated",
+      "bytes": 1141,
+      "classes": ["icc", "gps"],
+      "sentinels": [],
+      "notes": "sRGB ICC profile in APP2 (compact sRGB-v4, ProfileDescription='sRGB') + GPS. Tests that cleaning removes GPS but keeps ICC."
+    },
+    {
+      "path": "jpeg/generated/clean.jpg",
+      "origin": "generated",
+      "bytes": 455,
+      "classes": [],
+      "sentinels": [],
+      "notes": "Fully stripped baseline (magick -strip). No EXIF/XMP/IPTC/ICC/comment. No-metadata control."
+    },
+    {
+      "path": "jpeg/generated/everything.jpg",
+      "origin": "generated",
+      "bytes": 5027,
+      "classes": ["gps", "author", "copyright", "make", "model", "software", "datetime", "orientation 6", "serial", "xmp", "iptc", "comment", "icc", "thumbnail"],
+      "sentinels": ["SENTINEL_ARTIST_7F3A", "SENTINEL_COPYRIGHT_7F3A", "SENTINEL_SERIAL_7F3A", "SENTINEL_LENSSERIAL_7F3A", "SENTINEL_XMP_7F3A", "SENTINEL_XMPTOOL_7F3A", "SENTINEL_IPTC_7F3A", "SENTINEL_COMMENT_7F3A"],
+      "notes": "Kitchen sink: every metadata class above in one file. Primary strip-everything test target."
+    },
+    {
+      "path": "jpeg/generated/malformed/truncated.jpg",
+      "origin": "generated",
+      "bytes": 3016,
+      "classes": ["malformed"],
+      "sentinels": [],
+      "notes": "everything.jpg cut at 60% length (5027 -> 3016 bytes). Valid SOI, no EOI, incomplete scan data. exiftool reports partial metadata."
+    },
+    {
+      "path": "jpeg/generated/malformed/garbage.jpg",
+      "origin": "generated",
+      "bytes": 2048,
+      "classes": ["malformed"],
+      "sentinels": [],
+      "notes": "2 KB of /dev/urandom with a .jpg name. No SOI. exiftool reports 'File format error'."
+    },
+    {
+      "path": "jpeg/generated/malformed/no-eoi.jpg",
+      "origin": "generated",
+      "bytes": 5025,
+      "classes": ["malformed"],
+      "sentinels": [],
+      "notes": "everything.jpg with the final 2 EOI bytes (FF D9) removed. Otherwise structurally complete."
+    },
+    {
+      "path": "jpeg/external/canon-40d.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/Canon_40D.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 7958,
+      "classes": ["make", "model", "icc", "thumbnail", "gps-versionid"],
+      "sentinels": [],
+      "notes": "Canon EOS 40D DSLR. EXIF baseline + embedded ICC profile + thumbnail."
+    },
+    {
+      "path": "jpeg/external/nikon-d70.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/Nikon_D70.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 14034,
+      "classes": ["make", "model", "xmp", "icc", "thumbnail"],
+      "sentinels": [],
+      "notes": "Nikon D70 DSLR. Rich Camera Raw XMP block + ICC + thumbnail."
+    },
+    {
+      "path": "jpeg/external/pentax-k10d.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/Pentax_K10D.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 12077,
+      "classes": ["make", "model", "xmp", "author", "icc", "thumbnail"],
+      "sentinels": [],
+      "notes": "Pentax K10D DSLR. XMP with dc:creator='Laitche' and rights, ICC, thumbnail."
+    },
+    {
+      "path": "jpeg/external/panasonic-fz30.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/Panasonic_DMC-FZ30.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 10769,
+      "classes": ["make", "model", "makernotes", "thumbnail"],
+      "sentinels": [],
+      "notes": "Panasonic DMC-FZ30. Extensive Panasonic maker notes (incl. InternalSerialNumber) + thumbnail."
+    },
+    {
+      "path": "jpeg/external/nikon-coolpix-p6000-gps.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/gps/DSCN0010.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 161713,
+      "classes": ["gps", "make", "model", "makernotes", "xmp", "thumbnail"],
+      "sentinels": [],
+      "notes": "Nikon COOLPIX P6000. Full GPS IFD (lat/lon, map datum, satellites, timestamp) + Nikon maker notes + XMP + thumbnail."
+    },
+    {
+      "path": "jpeg/external/orientation-rotate90.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/orientation/landscape_6.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 137628,
+      "classes": ["orientation 6", "icc"],
+      "sentinels": [],
+      "notes": "Orientation=6 (Rotate 90 CW). Multilingual ICC profile (ProfileDescriptionML in ~50 languages). No thumbnail."
+    },
+    {
+      "path": "jpeg/external/apple-iphone6-hdr-gps.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/hdr/iphone_hdr_YES.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 1976579,
+      "classes": ["gps", "make", "model", "makernotes", "hdr", "thumbnail"],
+      "sentinels": [],
+      "notes": "Apple iPhone 6, HDR (MakerNotes:HDRImageType). GPS with speed/bearing + Apple maker notes + thumbnail. Largest fixture."
+    },
+    {
+      "path": "jpeg/external/nokia-83-5g-gps.jpg",
+      "origin": "external",
+      "source": "https://raw.githubusercontent.com/ianare/exif-samples/5332a9cf0220e9c6c93f88a187daa90808051e10/jpg/mobile/HMD_Nokia_8.3_5G.jpg",
+      "license": "CC BY-SA 4.0 (ianare/exif-samples)",
+      "bytes": 2190194,
+      "classes": ["gps", "make", "model"],
+      "sentinels": [],
+      "notes": "Modern Android smartphone (HMD Global Nokia 8.3 5G). GPS with image direction. No thumbnail."
+    }
+  ]
+}

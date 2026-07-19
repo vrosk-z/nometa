@@ -1,0 +1,5 @@
+# Third-party real-camera samples are downloaded by fetch-external.sh, not committed.
+# Their licensing (CC BY-SA 4.0, source: ianare/exif-samples) makes redistribution
+# awkward, so the binaries stay local. Tests skip gracefully when this dir is empty.
+# The ground-truth JSONs derived from them ARE committed (in ../ground-truth/).
+jpeg/external/*.jpg

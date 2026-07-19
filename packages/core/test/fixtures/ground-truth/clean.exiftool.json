@@ -1,0 +1,24 @@
+[
+  {
+    "SourceFile": "jpeg/generated/clean.jpg",
+    "ExifTool:ExifToolVersion": 13.55,
+    "File:FileName": "clean.jpg",
+    "File:Directory": "jpeg/generated",
+    "File:FileSize": "455 bytes",
+    "File:FileType": "JPEG",
+    "File:FileTypeExtension": "jpg",
+    "File:MIMEType": "image/jpeg",
+    "File:ImageWidth": 64,
+    "File:ImageHeight": 64,
+    "File:EncodingProcess": "Baseline DCT, Huffman coding",
+    "File:BitsPerSample": 8,
+    "File:ColorComponents": 3,
+    "File:YCbCrSubSampling": "YCbCr4:2:0 (2 2)",
+    "JFIF:JFIFVersion": 1.01,
+    "JFIF:ResolutionUnit": "None",
+    "JFIF:XResolution": 1,
+    "JFIF:YResolution": 1,
+    "Composite:ImageSize": "64x64",
+    "Composite:Megapixels": 0.004
+  }
+]
