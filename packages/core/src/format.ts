@@ -1,4 +1,9 @@
-import type { Entry, Format, RetainedEntry } from "./report.js";
+import type {
+	Entry,
+	Format,
+	ResolvedCleanOptions,
+	RetainedEntry,
+} from "./report.js";
 
 /** A value that a format module may produce synchronously or asynchronously. */
 export type Awaitable<T> = T | Promise<T>;
@@ -34,7 +39,7 @@ export interface FormatModule {
 	inspect(bytes: Uint8Array): Awaitable<InspectResult>;
 	strip(
 		bytes: Uint8Array,
-		options: { removeC2pa: boolean; keepTimestamps: boolean },
+		options: ResolvedCleanOptions,
 	): Awaitable<StripResult>;
 	verify(cleaned: Uint8Array): Awaitable<VerifyResult>;
 }
