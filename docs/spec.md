@@ -32,13 +32,20 @@ background assumed.
 
 ## Differentiators (grounded in competitor analysis, see below)
 
-- **Verifiably client-side.** Top-traffic incumbents (jimpl, verexif,
-  metadata2go, pic2map) are server-side; jimpl retains files 24h; pic2map puts
-  uploads in a public gallery by default. We never transmit a byte — provable
-  in the network tab.
+- **Explain and prove, not just strip.** The defensible niche after the
+  open-source survey: narrative risk explanations ("this reveals a home
+  address", "this document names its author and 14 revisions") across ALL
+  formats incl. PDF/DOCX — existing tools either dump raw tags, flag
+  survivors dev-style, or explain images only. Before/after diff as a
+  first-class product feature, backed by an actual re-scan of the output.
 - **Consequences, not tags.** Nobody on the market translates metadata into
   outcomes ("when your house is empty"). Closest competitors show a GPS pin at
-  best.
+  best (commercial) or explain images only (metascrub).
+- **Verifiably client-side + API-first core.** Top-traffic incumbents (jimpl,
+  verexif, metadata2go, pic2map) are server-side; jimpl retains files 24h;
+  pic2map puts uploads in a public gallery by default. We never transmit a
+  byte by default — and the same core is exposed as opt-in REST for
+  developers and Maralys ecosystem integration.
 - **Honest PDF/DOCX cleaning.** Windows' built-in removal leaves string values;
   ExifTool-based tools only "mark" PDF metadata as deleted. We actually rewrite
   the containers and prove it with the diff.
@@ -47,6 +54,25 @@ background assumed.
 - **ru/en localization.** None of the surveyed competitors have Russian.
 
 ## Competitor summary
+
+### Open source (GitHub) — key findings 2026-07-19
+
+- **iAnonymous3000/metadata-remover** (MIT, active Jul 2026): client-side
+  Rust→WASM, huge format matrix incl. PDF/DOCX/PPTX/XLSX, batch+ZIP, workers,
+  post-clean re-scan verification. Covers ~90% of the naive product plan —
+  the reason our positioning shifts to the explanatory layer.
+- **Skytuhua/metascrub** (MIT, Jun 2026): the risk-explanation UX (GPS on
+  offline map, before/after diff, plain-language exposure) — but image-only.
+- **Nobody combines** format breadth × client-side × narrative risk
+  explanations with diff-proof. That intersection + product polish + ru/en
+  is our niche.
+- Architecture ideas adopted from them: lossless segment/chunk rewriting (no
+  pixel re-encode), lazy WASM loading for HEIC, re-scan of output as proof,
+  recursive cleaning of images embedded in OPC packages (DOCX etc.).
+- Licensing: mat2 (LGPL) is a checklist of what to strip per format, never a
+  code source; MIT repos above are safe to learn from.
+
+### Commercial web tools
 
 | Tool | Side | Batch | Explains risk | Weakness |
 |---|---|---|---|---|
@@ -60,6 +86,30 @@ background assumed.
 | ExifCleaner (desktop) | local | yes | before/after diff | install required; PDF "mark only" |
 
 Full analysis: 11 tools verified by fetching their live pages (2026-07-19).
+
+## Architecture: API-first via isomorphic core
+
+The privacy promise ("files never leave the browser") rules out a classic
+upload-to-REST design for the web product. Instead, the boundary is the
+processing core, not an HTTP hop:
+
+- `packages/core` — all logic (parse, risk mapping, strip, verify) as pure
+  isomorphic TypeScript(+WASM): bytes in → `MetadataReport` / cleaned bytes
+  out. No DOM, no Next.js imports. Report schema defined once in zod and
+  versioned — this schema IS the project's API contract.
+- `apps/web` — consumer #1: Next.js UI calling the core in a Web Worker.
+  Default path is fully in-browser.
+- `app/api/v1/*` — consumer #2: the same core mounted as stateless REST
+  (`POST /inspect` → report JSON, `POST /clean` → cleaned file) for
+  automation and ecosystem integration. Opt-in by design; stores nothing.
+
+Ecosystem integration paths: other Maralys services either import the core as
+an npm package in their own frontend (still client-side, e.g. share.maralys.com
+offering "clean metadata?" on upload), or call REST from server-side scenarios.
+
+v1 ships both REST endpoints in minimal form + a `/developers` page.
+Constraint to verify at library selection: core (incl. WASM) must run in the
+Node runtime, not only in the browser.
 
 ## Technical decisions
 
