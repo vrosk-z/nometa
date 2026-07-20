@@ -20,6 +20,7 @@ import {
 	UploadCloud,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatGpsCoordinates, GpsMap } from "@/components/workspace/gps-map";
 import { riskText } from "@/lib/risk-texts";
 import { WorkerPool, WorkerTaskError } from "@/lib/worker/pool";
 
@@ -177,16 +178,39 @@ function ReportView({ report }: { report: MetadataReport }) {
 	);
 }
 
+function gpsCoordinates(entry: Entry): [number, number] | null {
+	if (entry.key !== "gps.position" || !entry.risk?.params) return null;
+	const latitude = Number(entry.risk.params.latitude);
+	const longitude = Number(entry.risk.params.longitude);
+	if (
+		!Number.isFinite(latitude) ||
+		!Number.isFinite(longitude) ||
+		latitude < -90 ||
+		latitude > 90 ||
+		longitude < -180 ||
+		longitude > 180
+	) {
+		return null;
+	}
+	return [latitude, longitude];
+}
+
 function EntryRow({ entry }: { entry: Entry }) {
 	const severity = entry.risk?.severity;
+	const coordinates = gpsCoordinates(entry);
 	return (
 		<div className="px-3.5 py-3 sm:px-4">
 			<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 				<div className="min-w-0">
 					<p className="text-sm font-medium text-text">{entry.label}</p>
 					<p className="mt-1 break-words text-sm leading-6 text-muted">
-						{entry.value}
+						{coordinates
+							? formatGpsCoordinates(coordinates[0], coordinates[1])
+							: entry.value}
 					</p>
+					{coordinates ? (
+						<GpsMap latitude={coordinates[0]} longitude={coordinates[1]} />
+					) : null}
 				</div>
 				{severity ? (
 					<span
@@ -206,7 +230,36 @@ function EntryRow({ entry }: { entry: Entry }) {
 	);
 }
 
-function ReceiptView({ receipt }: { receipt: CleanReceipt }) {
+function DiffEntry({
+	entry,
+	state,
+}: {
+	entry: Entry;
+	state: "removed" | "retained";
+}) {
+	const severity =
+		entry.category === "privacy" ? entry.risk?.severity : undefined;
+	return (
+		<li
+			className={`flex items-center gap-2 rounded-small border px-2.5 py-2 text-xs ${
+				state === "removed"
+					? "border-danger/20 bg-danger/10 text-danger line-through"
+					: "border-success/20 bg-success/10 text-success"
+			}`}
+		>
+			{severity ? <SeverityDot severity={severity} /> : null}
+			<span className="min-w-0 truncate">{entry.label}</span>
+		</li>
+	);
+}
+
+function ReceiptView({
+	receipt,
+	report,
+}: {
+	receipt: CleanReceipt;
+	report: MetadataReport;
+}) {
 	return (
 		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
 			<div
@@ -238,38 +291,53 @@ function ReceiptView({ receipt }: { receipt: CleanReceipt }) {
 					</p>
 				</div>
 			</div>
-			<div className="mt-4 grid gap-4 sm:grid-cols-2">
-				<div>
-					<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-						Removed
-					</h3>
-					{receipt.removed.length > 0 ? (
-						<ul className="mt-2 space-y-1.5 text-xs text-text">
-							{receipt.removed.map((entry) => (
-								<li key={entry.id}>• {entry.label}</li>
+			<div className="mt-4 grid gap-3 sm:grid-cols-2" data-receipt-diff="true">
+				<div className="rounded-compact border border-line bg-bg p-3">
+					<div className="flex items-center justify-between gap-3">
+						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+							Before
+						</h3>
+						<span className="font-mono text-[9px] text-faint">
+							{report.entries.length} fields
+						</span>
+					</div>
+					{report.entries.length > 0 ? (
+						<ul className="mt-2 space-y-1.5">
+							{report.entries.map((entry) => (
+								<DiffEntry
+									entry={entry}
+									key={entry.id}
+									state={
+										receipt.removed.some((removed) => removed.id === entry.id)
+											? "removed"
+											: "retained"
+									}
+								/>
 							))}
 						</ul>
 					) : (
-						<p className="mt-2 text-xs text-faint">
-							Nothing supported to remove.
-						</p>
+						<p className="mt-2 text-xs text-faint">No fields found.</p>
 					)}
 				</div>
-				<div>
-					<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-						Retained
-					</h3>
+				<div className="rounded-compact border border-line bg-bg p-3">
+					<div className="flex items-center justify-between gap-3">
+						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+							After
+						</h3>
+						<span className="font-mono text-[9px] text-faint">
+							{receipt.retained.length} fields
+						</span>
+					</div>
 					{receipt.retained.length > 0 ? (
-						<ul className="mt-2 space-y-1.5 text-xs text-muted">
+						<ul className="mt-2 space-y-1.5">
 							{receipt.retained.map((entry) => (
-								<li key={entry.id}>
-									• {entry.label}{" "}
-									<span className="text-faint">({entry.retainReason})</span>
-								</li>
+								<DiffEntry entry={entry} key={entry.id} state="retained" />
 							))}
 						</ul>
 					) : (
-						<p className="mt-2 text-xs text-faint">No fields retained.</p>
+						<p className="mt-2 rounded-small border border-success/20 bg-success/10 px-2.5 py-2 text-xs text-success">
+							No supported metadata remains.
+						</p>
 					)}
 				</div>
 			</div>
@@ -408,7 +476,9 @@ function FileCard({
 			{item.expanded && item.report ? (
 				<ReportView report={item.report} />
 			) : null}
-			{item.receipt ? <ReceiptView receipt={item.receipt} /> : null}
+			{item.receipt && item.report ? (
+				<ReceiptView receipt={item.receipt} report={item.report} />
+			) : null}
 		</article>
 	);
 }
