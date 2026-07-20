@@ -1,6 +1,6 @@
 import type { Document as XmlDocument } from "@xmldom/xmldom";
 import { type Unzipped, zipSync } from "fflate";
-import type { Entry, ResolvedCleanOptions, RetainedEntry } from "../report.js";
+import type { Entry, ResolvedCleanOptions, RetainedEntry } from "../report";
 import {
 	allElements,
 	byTagNS,
@@ -10,8 +10,8 @@ import {
 	parseXml,
 	readPackage,
 	serializeXml,
-} from "./ooxml.js";
-import { readEntries } from "./read.js";
+} from "./ooxml";
+import { readEntries } from "./read";
 
 export interface StripResult {
 	bytes: Uint8Array;

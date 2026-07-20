@@ -1,5 +1,5 @@
 import { PDFName, PDFRef } from "pdf-lib";
-import type { Entry, ResolvedCleanOptions, RetainedEntry } from "../report.js";
+import type { Entry, ResolvedCleanOptions, RetainedEntry } from "../report";
 import {
 	getInfoDict,
 	INFO_FIELDS,
@@ -7,7 +7,7 @@ import {
 	readPdfEntries,
 	scanFeatures,
 	TIMESTAMP_INFO_NAMES,
-} from "./read.js";
+} from "./read";
 
 export interface StripResult {
 	bytes: Uint8Array;

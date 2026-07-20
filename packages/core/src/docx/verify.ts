@@ -1,6 +1,6 @@
-import type { Entry } from "../report.js";
-import { PART, readPackage } from "./ooxml.js";
-import { readEntries } from "./read.js";
+import type { Entry } from "../report";
+import { PART, readPackage } from "./ooxml";
+import { readEntries } from "./read";
 
 export interface VerifyResult {
 	verified: boolean;

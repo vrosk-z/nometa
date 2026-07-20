@@ -1,5 +1,5 @@
-import { inspectJpeg } from "./jpeg/read.js";
-import type { Entry } from "./report.js";
+import { inspectJpeg } from "./jpeg/read";
+import type { Entry } from "./report";
 
 export interface VerifyResult {
 	verified: boolean;

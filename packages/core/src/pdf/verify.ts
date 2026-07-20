@@ -1,5 +1,5 @@
-import type { VerifyResult } from "../format.js";
-import { inspectPdf } from "./read.js";
+import type { VerifyResult } from "../format";
+import { inspectPdf } from "./read";
 
 /**
  * Re-inspect cleaned PDF bytes and assert no privacy metadata survived. Info

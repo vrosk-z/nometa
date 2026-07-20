@@ -3,7 +3,7 @@ import type {
 	Format,
 	ResolvedCleanOptions,
 	RetainedEntry,
-} from "./report.js";
+} from "./report";
 
 /** A value that a format module may produce synchronously or asynchronously. */
 export type Awaitable<T> = T | Promise<T>;

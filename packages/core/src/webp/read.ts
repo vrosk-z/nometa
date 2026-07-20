@@ -1,7 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
-import type { Category, Entry, Risk } from "../report.js";
-import { type Chunk, parseWebp, type WebpStructure } from "./chunks.js";
+import type { Category, Entry, Risk } from "../report";
+import { type Chunk, parseWebp, type WebpStructure } from "./chunks";
 
 /**
  * Minimal shape of an ExifReader tag we read from. The library's own types are

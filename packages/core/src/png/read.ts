@@ -1,7 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
-import type { Category, Entry, Risk } from "../report.js";
-import { type PngStructure, parsePng } from "./chunks.js";
+import type { Category, Entry, Risk } from "../report";
+import { type PngStructure, parsePng } from "./chunks";
 
 /**
  * Minimal shape of an ExifReader tag. The library's own types are a large

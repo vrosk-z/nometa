@@ -1,10 +1,10 @@
-import { docxModule } from "./docx/index.js";
-import { CoreError } from "./errors.js";
-import type { FormatModule } from "./format.js";
-import { jpegModule } from "./jpeg/index.js";
-import { pdfModule } from "./pdf/index.js";
-import { pngModule } from "./png/index.js";
-import { webpModule } from "./webp/index.js";
+import { docxModule } from "./docx/index";
+import { CoreError } from "./errors";
+import type { FormatModule } from "./format";
+import { jpegModule } from "./jpeg/index";
+import { pdfModule } from "./pdf/index";
+import { pngModule } from "./png/index";
+import { webpModule } from "./webp/index";
 
 /**
  * Every supported format module, in detection order. Additional formats

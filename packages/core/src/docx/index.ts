@@ -1,9 +1,9 @@
 import { unzipSync } from "fflate";
-import type { FormatModule } from "../format.js";
-import { hasZipMagic, PART } from "./ooxml.js";
-import { inspectDocx } from "./read.js";
-import { stripDocx } from "./strip.js";
-import { verifyDocx } from "./verify.js";
+import type { FormatModule } from "../format";
+import { hasZipMagic, PART } from "./ooxml";
+import { inspectDocx } from "./read";
+import { stripDocx } from "./strip";
+import { verifyDocx } from "./verify";
 
 /**
  * DOCX / OOXML format module. A DOCX is an OPC package (a ZIP) whose signature

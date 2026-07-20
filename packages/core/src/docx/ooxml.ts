@@ -6,7 +6,7 @@ import {
 	type Element as XmlElement,
 } from "@xmldom/xmldom";
 import { strFromU8, strToU8, type Unzipped, unzipSync } from "fflate";
-import { CoreError } from "../errors.js";
+import { CoreError } from "../errors";
 
 /**
  * Shared OOXML/OPC plumbing for the DOCX module: the unzip guard, namespace and

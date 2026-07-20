@@ -1,4 +1,4 @@
-import { resolveModule } from "./registry.js";
+import { resolveModule } from "./registry";
 import {
 	type CleanOptions,
 	CleanOptionsSchema,
@@ -7,17 +7,17 @@ import {
 	POLICY_VERSION,
 	SCHEMA_VERSION,
 	summarizeRisks,
-} from "./report.js";
+} from "./report";
 
-export type { CoreErrorCode } from "./errors.js";
-export { CoreError } from "./errors.js";
+export type { CoreErrorCode } from "./errors";
+export { CoreError } from "./errors";
 export type {
 	FormatModule,
 	InspectResult,
 	StripResult,
 	VerifyResult,
-} from "./format.js";
-export { supportedFormats } from "./registry.js";
+} from "./format";
+export { supportedFormats } from "./registry";
 export type {
 	Category,
 	CleanOptions,
@@ -31,7 +31,7 @@ export type {
 	Risk,
 	RiskSummary,
 	Severity,
-} from "./report.js";
+} from "./report";
 export {
 	CategorySchema,
 	CleanOptionsSchema,
@@ -45,7 +45,7 @@ export {
 	SCHEMA_VERSION,
 	SeveritySchema,
 	summarizeRisks,
-} from "./report.js";
+} from "./report";
 
 /**
  * Inspect a file buffer and return a versioned metadata report. The format is

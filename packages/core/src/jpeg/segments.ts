@@ -1,4 +1,4 @@
-import { CoreError } from "../errors.js";
+import { CoreError } from "../errors";
 
 /**
  * A single JPEG marker segment, expressed as a half-open byte range

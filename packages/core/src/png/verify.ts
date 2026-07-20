@@ -1,5 +1,5 @@
-import type { VerifyResult } from "../format.js";
-import { inspectPng } from "./read.js";
+import type { VerifyResult } from "../format";
+import { inspectPng } from "./read";
 
 /**
  * Re-inspect cleaned bytes and assert that no privacy-category metadata

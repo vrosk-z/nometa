@@ -1,7 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
 import type { Unzipped } from "fflate";
-import type { Category, Entry, Risk } from "../report.js";
+import type { Category, Entry, Risk } from "../report";
 import {
 	allElements,
 	byTagNS,
@@ -10,7 +10,7 @@ import {
 	parseXml,
 	readPackage,
 	textOf,
-} from "./ooxml.js";
+} from "./ooxml";
 
 /**
  * Read all metadata entries from an OOXML package. Every part is parsed through

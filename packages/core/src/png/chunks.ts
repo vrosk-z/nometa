@@ -1,5 +1,5 @@
-import { CoreError } from "../errors.js";
-import { startsWithBytes } from "../format.js";
+import { CoreError } from "../errors";
+import { startsWithBytes } from "../format";
 
 /**
  * One PNG chunk as a half-open byte range `[start, end)` into the source buffer.

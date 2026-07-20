@@ -1,6 +1,6 @@
-import type { Entry, RetainedEntry } from "../report.js";
-import { getOrientation, loadTags, readEntries } from "./read.js";
-import { parseJpeg, payloadStartsWith, type Segment } from "./segments.js";
+import type { Entry, RetainedEntry } from "../report";
+import { getOrientation, loadTags, readEntries } from "./read";
+import { parseJpeg, payloadStartsWith, type Segment } from "./segments";
 
 export interface StripResult {
 	bytes: Uint8Array;

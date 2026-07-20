@@ -1,8 +1,8 @@
-import type { FormatModule } from "../format.js";
-import { startsWithBytes } from "../format.js";
-import { verifyJpeg } from "../verify.js";
-import { inspectJpeg } from "./read.js";
-import { stripJpeg } from "./strip.js";
+import type { FormatModule } from "../format";
+import { startsWithBytes } from "../format";
+import { verifyJpeg } from "../verify";
+import { inspectJpeg } from "./read";
+import { stripJpeg } from "./strip";
 
 /** SOI marker: every JPEG starts with FF D8. */
 const JPEG_SIGNATURE = [0xff, 0xd8] as const;

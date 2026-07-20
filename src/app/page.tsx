@@ -1,4 +1,4 @@
-import { FileUp } from "lucide-react";
+import { MetadataWorkspace } from "@/components/workspace/metadata-workspace";
 
 export default function Home() {
 	return (
@@ -19,27 +19,8 @@ export default function Home() {
 					</p>
 				</div>
 
-				<div
-					id="file-panel"
-					className="relative mt-14 overflow-hidden rounded-shell border border-line-strong bg-surface shadow-[var(--shadow-panel)] sm:mt-18"
-				>
-					<div className="flex items-center justify-between border-line border-b px-5 py-3 font-mono text-[10px] uppercase tracking-[0.12em] text-muted sm:px-6">
-						<span>Inspection field</span>
-						<span>Local only</span>
-					</div>
-					<div className="m-3 flex min-h-72 flex-col items-center justify-center rounded-card border border-dashed border-line-strong bg-bg px-6 text-center sm:m-5 sm:min-h-88">
-						<span className="flex size-12 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-accent">
-							<FileUp
-								aria-hidden="true"
-								className="size-5"
-								strokeWidth={1.75}
-							/>
-						</span>
-						<p className="mt-5 text-sm font-medium text-text">
-							File inspection starts here
-						</p>
-						<p className="mt-2 text-sm text-muted">Dropzone coming next</p>
-					</div>
+				<div className="relative overflow-hidden rounded-shell border border-line-strong bg-surface shadow-[var(--shadow-panel)]">
+					<MetadataWorkspace />
 				</div>
 			</section>
 		</main>

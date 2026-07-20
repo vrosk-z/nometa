@@ -1,8 +1,8 @@
-import type { FormatModule } from "../format.js";
-import { hasAsciiAt } from "../format.js";
-import { inspectWebp } from "./read.js";
-import { stripWebp } from "./strip.js";
-import { verifyWebp } from "./verify.js";
+import type { FormatModule } from "../format";
+import { hasAsciiAt } from "../format";
+import { inspectWebp } from "./read";
+import { stripWebp } from "./strip";
+import { verifyWebp } from "./verify";
 
 /**
  * WebP detection: a RIFF container whose form type is WEBP. Bytes 0-3 are the

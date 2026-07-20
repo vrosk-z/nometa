@@ -1,6 +1,6 @@
-import type { Entry, RetainedEntry } from "../report.js";
-import { type Chunk, parseWebp, type WebpStructure } from "./chunks.js";
-import { readEntries } from "./read.js";
+import type { Entry, RetainedEntry } from "../report";
+import { type Chunk, parseWebp, type WebpStructure } from "./chunks";
+import { readEntries } from "./read";
 
 export interface StripResult {
 	bytes: Uint8Array;

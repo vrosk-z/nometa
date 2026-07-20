@@ -1,11 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
-import type { Category, Entry, Risk } from "../report.js";
-import {
-	type JpegStructure,
-	parseJpeg,
-	payloadStartsWith,
-} from "./segments.js";
+import type { Category, Entry, Risk } from "../report";
+import { type JpegStructure, parseJpeg, payloadStartsWith } from "./segments";
 
 /**
  * Minimal shape of an ExifReader tag we read from. The library's own types are

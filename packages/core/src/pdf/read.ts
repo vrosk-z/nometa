@@ -9,8 +9,8 @@ import {
 	PDFRawStream,
 	PDFStream,
 } from "pdf-lib";
-import { CoreError } from "../errors.js";
-import type { Category, Entry, Risk } from "../report.js";
+import { CoreError } from "../errors";
+import type { Category, Entry, Risk } from "../report";
 
 /**
  * Load a PDF for read-only inspection. `updateMetadata: false` stops pdf-lib

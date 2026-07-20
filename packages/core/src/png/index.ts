@@ -1,9 +1,9 @@
-import type { FormatModule } from "../format.js";
-import { startsWithBytes } from "../format.js";
-import { PNG_SIGNATURE } from "./chunks.js";
-import { inspectPng } from "./read.js";
-import { stripPng } from "./strip.js";
-import { verifyPng } from "./verify.js";
+import type { FormatModule } from "../format";
+import { startsWithBytes } from "../format";
+import { PNG_SIGNATURE } from "./chunks";
+import { inspectPng } from "./read";
+import { stripPng } from "./strip";
+import { verifyPng } from "./verify";
 
 export const pngModule: FormatModule = {
 	format: "png",

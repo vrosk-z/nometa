@@ -1,5 +1,5 @@
-import { CoreError } from "../errors.js";
-import { hasAsciiAt } from "../format.js";
+import { CoreError } from "../errors";
+import { hasAsciiAt } from "../format";
 
 /**
  * A single RIFF chunk, expressed as byte offsets into the source buffer.
