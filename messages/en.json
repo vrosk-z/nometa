@@ -1,0 +1,311 @@
+{
+	"Header": {
+		"productName": "Maralys Meta",
+		"tool": "Tool",
+		"exif": "What is EXIF?",
+		"metadata": "File metadata",
+		"faq": "FAQ",
+		"themeSoon": "Theme switcher coming soon",
+		"languageSwitch": "Switch to Russian"
+	},
+	"Footer": {
+		"productName": "Maralys Meta",
+		"tagline": "Files never leave your browser.",
+		"product": "Product",
+		"learn": "Learn",
+		"inspect": "Inspect metadata",
+		"clean": "Clean files",
+		"exif": "What is EXIF?",
+		"metadata": "What is metadata?",
+		"faq": "FAQ",
+		"navigation": "Footer"
+	},
+	"Landing": {
+		"eyebrow": "Local metadata tools",
+		"headline": "See what your files reveal.",
+		"headlineMuted": "Remove it here.",
+		"subtext": "Inspect hidden metadata and make a clean copy without uploading the original."
+	},
+	"Workspace": {
+		"categories": {
+			"privacy": "Privacy",
+			"rendering": "Rendering",
+			"provenance": "Provenance",
+			"unknown": "Unknown"
+		},
+		"statuses": {
+			"queued": "Queued",
+			"reading": "Reading",
+			"inspected": "Inspected",
+			"cleaning": "Cleaning",
+			"cleaned": "Cleaned",
+			"error": "Error"
+		},
+		"severity": {
+			"high": "high",
+			"medium": "medium",
+			"low": "low"
+		},
+		"errors": {
+			"UNSUPPORTED_FORMAT": "This file type is not supported yet. Try JPEG, PNG, WebP, PDF, or DOCX.",
+			"FILE_TOO_LARGE": "This file is over the 256 MB per-file limit.",
+			"BATCH_TOO_LARGE": "This batch exceeds the 1 GB in-memory limit.",
+			"CANCELLED": "Processing was cancelled.",
+			"ENCRYPTED": "This PDF is encrypted. Remove the password before processing it.",
+			"ZIP_BOMB": "This archive exceeds the safe processing limits.",
+			"INVALID_STRUCTURE": "The file is damaged or has an invalid structure.",
+			"NO_SOI": "The JPEG file has an invalid structure.",
+			"MALFORMED_INPUT": "The file contains malformed data.",
+			"UNEXPECTED_EOF": "The file ends unexpectedly and may be damaged.",
+			"TRUNCATED_SEGMENT": "The file contains a truncated data segment.",
+			"INVALID_SEGMENT_LENGTH": "The file contains an invalid data segment.",
+			"PROCESSING_ERROR": "The file could not be processed.",
+			"unknown": "The file could not be processed.",
+			"clean": "The file could not be cleaned.",
+			"zip": "The ZIP could not be created."
+		},
+		"report": {
+			"title": "Metadata report",
+			"scanned": "{bytes} scanned",
+			"empty": "No supported metadata was found in this file."
+		},
+		"receipt": {
+			"verified": "Verified: no supported privacy metadata remains",
+			"unverified": "Verification needs attention",
+			"summary": "{count, plural, one {# field removed.} other {# fields removed.}} Rendering metadata is retained when needed to preserve the file.",
+			"before": "Before",
+			"after": "After",
+			"fields": "{count, plural, one {# field} other {# fields}}",
+			"noFields": "No fields found.",
+			"noneRemain": "No supported metadata remains.",
+			"notices": "Notices:",
+			"warnings": {
+				"COMMENTS_PRESENT": "Comment content remains; author identities were removed",
+				"TRACKED_CHANGES_PRESENT": "Tracked changes remain; author identities were removed",
+				"EMBEDDED_IMAGES_NOT_CLEANED": "Metadata in embedded images was not cleaned",
+				"SIGNATURES_INVALIDATED": "Digital signatures were invalidated by cleaning",
+				"EMBEDDED_IMAGES_NOT_PROCESSED": "Metadata in embedded PDF images was not processed",
+				"C2PA_KEPT": "Content credentials were kept",
+				"TIMESTAMPS_NOT_PRESERVED_IN_V1": "Timestamps were removed because preserving them is not available in this version",
+				"VERIFY_LEFTOVER": "Verification found remaining privacy metadata: {key}"
+			}
+		},
+		"buttons": {
+			"clean": "Clean",
+			"download": "Download",
+			"hideReport": "Hide report for {file}",
+			"showReport": "Show report for {file}",
+			"remove": "Remove {file}",
+			"dismiss": "Dismiss",
+			"cleanAll": "Clean all ({count})",
+			"downloadAll": "Download all (ZIP)"
+		},
+		"field": {
+			"title": "Inspection field",
+			"local": "Local only",
+			"chooseLabel": "Choose files to inspect",
+			"drop": "Drop files to inspect",
+			"choose": "or choose from your device · JPEG, PNG, WebP, PDF, DOCX",
+			"private": "Nothing is uploaded",
+			"count": "{count, plural, one {# file in field} other {# files in field}}"
+		},
+		"riskFallback": "This metadata may reveal information beyond the visible contents of the file.",
+		"unknown": "unknown",
+		"unknownSize": "unknown size",
+		"byteCount": "{count} bytes",
+		"risk": {
+			"GPS_EXACT_LOCATION": "Contains exact coordinates ({latitude}, {longitude}) — a recipient can map the point where this was taken.",
+			"DEVICE_SERIAL": "Contains a unique device serial number that can link this file to the device that created it.",
+			"DEVICE_MODEL": "Names the device model used to create the file, which can help fingerprint its source.",
+			"AUTHOR_IDENTITY": "Names an author or creator, which can identify the person behind this file.",
+			"ACCOUNT_NAME": "Contains an account name from the computer where this document was edited.",
+			"ORG_IDENTITY": "Names an organization or manager associated with the document.",
+			"EDITOR_IDENTITY": "Identifies a person who edited this document.",
+			"COMMENT_AUTHOR": "Identifies the person who wrote a document comment.",
+			"TRACKED_CHANGE_AUTHOR": "Identifies the editor behind a tracked change in the document.",
+			"DESCRIPTIVE_METADATA": "Contains descriptive text that may reveal context not visible in the file itself.",
+			"TIMESTAMP": "Records when the file was created or edited, which can reveal a private timeline.",
+			"SOFTWARE": "Names the software used to create or edit the file, adding a source fingerprint.",
+			"EMBEDDED_THUMBNAIL": "Contains a hidden {byteLength} preview that may show an earlier or uncropped image.",
+			"RAW_PROFILE_EXIF": "Contains a raw EXIF profile that can carry location, device, and author details.",
+			"XMP_METADATA": "Contains an XMP packet that can hold author, history, and descriptive information.",
+			"REVISION": "Shows the document revision count and can reveal part of its editing history.",
+			"EDITING_TIME": "Records total editing time, revealing information about the document's work history.",
+			"TEMPLATE": "Names the template used for the document and may reveal its source or organization.",
+			"CUSTOM_PROPERTY": "Contains a custom document property that may carry internal or identifying data.",
+			"SESSION_FINGERPRINT": "Contains an editing-session identifier that can link changes made in the same session.",
+			"EMBEDDED_IMAGE_METADATA": "An image inside the document contains metadata that this version cannot remove."
+		},
+		"entryLabels": {
+			"creator": "Author (creator)",
+			"lastModifiedBy": "Last modified by",
+			"title": "Title",
+			"subject": "Subject",
+			"keywords": "Keywords",
+			"description": "Description",
+			"revision": "Revision number",
+			"created": "Created date",
+			"modified": "Modified date",
+			"lastPrinted": "Last printed date",
+			"company": "Company",
+			"manager": "Manager",
+			"application": "Application",
+			"appVersion": "Application version",
+			"totalTime": "Total editing time",
+			"template": "Template",
+			"custom": "Custom property",
+			"customNamed": "Custom property ({name})",
+			"commentAuthor": "Comment author",
+			"commentText": "Comment text",
+			"person": "Document editor (people.xml)",
+			"rsid": "Editing-session fingerprint (rsid)",
+			"trackedChangeAuthor": "Tracked-change author",
+			"trackedChangeAuthorNamed": "Tracked-change author ({part})",
+			"mediaExif": "Embedded image metadata",
+			"mediaExifNamed": "Embedded image metadata ({name})",
+			"deviceMake": "Camera make",
+			"deviceModel": "Camera model",
+			"deviceLens": "Lens model",
+			"software": "Software",
+			"authorName": "Author",
+			"authorCopyright": "Copyright",
+			"timestampOriginal": "Original date/time",
+			"timestampDigitized": "Digitized date/time",
+			"timestampModified": "Modification date/time",
+			"timestampCreation": "Creation date",
+			"timestampModification": "Modification date",
+			"locationCity": "City",
+			"gpsPosition": "GPS position",
+			"deviceSerial": "Device serial number",
+			"thumbnailEmbedded": "Embedded thumbnail",
+			"orientation": "Orientation",
+			"icc": "ICC color profile",
+			"c2pa": "Content credentials (C2PA)",
+			"comment": "Comment",
+			"segmentUnknown": "Unknown segment",
+			"xmp": "XMP metadata packet",
+			"signature": "Digital signature",
+			"rawprofileExif": "Embedded EXIF (raw profile)"
+		},
+		"formatBadges": {
+			"jpeg": "JPEG",
+			"png": "PNG",
+			"webp": "WebP",
+			"pdf": "PDF",
+			"docx": "DOCX"
+		}
+	},
+	"Map": {
+		"loading": "Loading offline map…",
+		"unavailable": "Offline map unavailable: {message}",
+		"loadError": "The offline map data could not be loaded",
+		"near": "Near {city}, {country}",
+		"aria": "Location map for {coordinates}. {location}.",
+		"attribution": "© GeoNames CC BY 4.0 · Natural Earth"
+	},
+	"Common": {
+		"home": "Metadata cleaner",
+		"breadcrumbLabel": "Breadcrumb",
+		"openTool": "Open the metadata cleaner"
+	},
+	"Metadata": {
+		"home": {
+			"title": "Maralys Meta — see and remove file metadata",
+			"description": "Inspect and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files locally in your browser."
+		},
+		"exif": {
+			"title": "What is EXIF metadata? — Maralys Meta",
+			"description": "Learn what EXIF metadata contains, why photo metadata can expose private details, and how to remove it locally."
+		},
+		"fileMetadata": {
+			"title": "What is file metadata? — Maralys Meta",
+			"description": "Learn what images, documents, and PDFs can reveal through hidden metadata and how to clean files before sharing."
+		},
+		"faq": {
+			"title": "Metadata cleaner FAQ — Maralys Meta",
+			"description": "Answers about local file processing, supported formats, metadata removal, verification, pricing, and API access."
+		}
+	},
+	"ExifPage": {
+		"eyebrow": "Photo privacy guide",
+		"title": "What is EXIF metadata?",
+		"lead": "EXIF is a block of information saved inside an image by cameras, phones, scanners, and editing software. It travels with the image unless an app removes it.",
+		"sections": {
+			"definition": {
+				"title": "Data behind the pixels",
+				"p1": "Exchangeable Image File Format, or EXIF, is a standard for recording how and where a picture was made. The metadata is not visible in the image itself, but anyone who receives the original file can read it with common software.",
+				"p2": "A photo may contain exact GPS coordinates, the camera or phone model, a device serial number, the date and time of capture, orientation, editing software, copyright, and an author name. Not every image has every field, and messaging or social platforms sometimes strip some data, but that behavior varies by service and download method."
+			},
+			"privacy": {
+				"title": "Why EXIF matters for privacy",
+				"p1": "A marketplace photo taken at home can disclose the location where an item is stored. A journalist's original image can connect a source to a precise place and time. Family photos shared through a service that preserves originals can expose a home, school, or travel schedule. Even without GPS, device and software details can help connect files from the same source.",
+				"p2": "The risk depends on context. A timestamp on a public event photo may be harmless; the same timestamp in a private document trail may matter. The useful habit is to inspect before sharing instead of assuming that visible pixels are the whole file."
+			},
+			"remove": {
+				"title": "How Maralys Meta removes EXIF",
+				"p1": "Maralys Meta reads the file locally in your browser, lists supported metadata with plain-language consequences, and creates a cleaned copy. The original is not uploaded. Cleaning removes privacy fields without re-encoding image pixels, while retaining rendering data such as orientation or color profiles when it is needed to display the image correctly.",
+				"p2": "After cleaning, the tool scans the output again. A verified receipt means no supported privacy metadata remains under the current cleaning policy; it is a precise claim rather than a promise that no unknown byte can ever exist."
+			}
+		},
+		"faqTitle": "EXIF questions",
+		"faq": {
+			"q1": "Does every photo contain EXIF metadata?",
+			"a1": "No. Cameras commonly add it, but screenshots, exported graphics, and files processed by some platforms may contain little or none.",
+			"q2": "Can EXIF reveal my exact location?",
+			"a2": "Yes, if GPS tagging was enabled and the coordinates remain in the shared file. Maralys Meta displays detected coordinates before cleaning.",
+			"q3": "Does renaming a photo remove EXIF?",
+			"a3": "No. Renaming changes the filename, not the metadata stored inside the file.",
+			"q4": "Does cleaning reduce image quality?",
+			"a4": "For supported image formats, Maralys Meta removes metadata at the container level without re-encoding the pixels."
+		}
+	},
+	"FileMetadataPage": {
+		"eyebrow": "File privacy guide",
+		"title": "What is file metadata?",
+		"lead": "Metadata is information about a file rather than its visible content. It can describe who created it, where it came from, when it changed, and which software touched it.",
+		"sections": {
+			"images": {
+				"title": "Images",
+				"body": "JPEG, PNG, and WebP files may carry camera details, GPS coordinates, capture times, author or copyright fields, comments, editing software, thumbnails, and XMP records. Some fields preserve correct rendering, such as orientation and color profiles; others can identify a person, device, place, or workflow. Photo-specific fields are commonly grouped under EXIF, though images can contain several metadata systems."
+			},
+			"documents": {
+				"title": "Documents",
+				"body": "A DOCX file is a package of XML records and media. It can name the author, last editor, company, template, revision count, total editing time, comment authors, tracked-change authors, and editing-session identifiers. Images embedded inside the document can carry their own metadata too. A document that looks anonymous on the page may therefore preserve a detailed production history."
+			},
+			"pdfs": {
+				"title": "PDFs",
+				"body": "PDF metadata can include title, author, subject, keywords, creation and modification dates, producer software, XMP packets, and digital signatures. Because a PDF is designed to present a stable page, readers often focus only on what is rendered and miss this additional information."
+			},
+			"sharing": {
+				"title": "Sharing the file shares the context",
+				"body": "Attaching a file can expose more than copying its visible text or image. The safe approach is to inspect the actual file, understand which fields affect privacy and which preserve rendering or provenance, then create a cleaned copy. Read more about EXIF in photos or open Maralys Meta to inspect a file locally."
+			}
+		},
+		"exifLink": "Read the EXIF guide",
+		"toolLink": "Inspect a file locally"
+	},
+	"FaqPage": {
+		"eyebrow": "Product answers",
+		"title": "Frequently asked questions",
+		"lead": "How local processing, cleaning, and verification work in Maralys Meta.",
+		"questions": {
+			"q1": "Does my file leave my browser?",
+			"a1": "No. Inspection and cleaning run in Web Workers in your browser. The file bytes are not uploaded to Maralys Meta.",
+			"q2": "What file types are supported?",
+			"a2": "The current tool supports JPEG, PNG, WebP, PDF, and DOCX files. Formats are detected from file contents rather than the filename extension.",
+			"q3": "What metadata is removed?",
+			"a3": "The cleaning policy removes supported privacy metadata: location, device identifiers, author and organization fields, descriptive records, document properties, timestamps, and embedded thumbnails where supported.",
+			"q4": "What is kept and why?",
+			"a4": "Rendering metadata such as image orientation and color profiles is retained when removing it could visibly change the file. Provenance such as C2PA credentials and user content such as comments or tracked changes are handled conservatively and disclosed in the receipt.",
+			"q5": "What does ‘verified’ mean?",
+			"a5": "The cleaned output was scanned again and no supported privacy metadata remained under the current policy. It does not claim that every possible unknown or unsupported byte is absent.",
+			"q6": "Is this free?",
+			"a6": "Yes. The browser tool is free to use for supported files within its processing limits.",
+			"q7": "Can I use the API?",
+			"a7": "An API-first core and opt-in REST access are planned, but the public API is not available yet. The browser tool remains the current supported interface.",
+			"q8": "Does cleaning change the original file?",
+			"a8": "No. Maralys Meta creates a separate cleaned copy for download. Your original file is not modified."
+		},
+		"cta": "Inspect your file"
+	}
+}

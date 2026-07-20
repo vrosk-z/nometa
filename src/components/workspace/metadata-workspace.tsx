@@ -19,17 +19,11 @@ import {
 	Trash2,
 	UploadCloud,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatGpsCoordinates, GpsMap } from "@/components/workspace/gps-map";
-import { riskText } from "@/lib/risk-texts";
+import { riskText, type WorkspaceTranslations } from "@/lib/risk-texts";
 import { WorkerPool, WorkerTaskError } from "@/lib/worker/pool";
-
-const CATEGORY_LABELS: Record<Category, string> = {
-	privacy: "Privacy",
-	rendering: "Rendering",
-	provenance: "Provenance",
-	unknown: "Unknown",
-};
 
 const CATEGORY_ORDER: Category[] = [
 	"privacy",
@@ -37,14 +31,6 @@ const CATEGORY_ORDER: Category[] = [
 	"provenance",
 	"unknown",
 ];
-const STATUS_LABELS: Record<FileStatus, string> = {
-	queued: "Queued",
-	reading: "Reading",
-	inspected: "Inspected",
-	cleaning: "Cleaning",
-	cleaned: "Cleaned",
-	error: "Error",
-};
 
 type FileStatus =
 	| "queued"
@@ -79,16 +65,117 @@ function cleanedName(name: string): string {
 	return `${name.slice(0, dot)}.cleaned${name.slice(dot)}`;
 }
 
-function friendlyError(code: string, message: string): string {
-	if (code === "UNSUPPORTED_FORMAT") {
-		return "This file type is not supported yet. Try JPEG, PNG, WebP, PDF, or DOCX.";
+const ERROR_CODES = new Set([
+	"UNSUPPORTED_FORMAT",
+	"FILE_TOO_LARGE",
+	"BATCH_TOO_LARGE",
+	"CANCELLED",
+	"ENCRYPTED",
+	"ZIP_BOMB",
+	"INVALID_STRUCTURE",
+	"NO_SOI",
+	"MALFORMED_INPUT",
+	"UNEXPECTED_EOF",
+	"TRUNCATED_SEGMENT",
+	"INVALID_SEGMENT_LENGTH",
+	"PROCESSING_ERROR",
+]);
+
+function friendlyError(t: WorkspaceTranslations, code: string): string {
+	return ERROR_CODES.has(code) ? t(`errors.${code}`) : t("errors.unknown");
+}
+
+const ENTRY_LABEL_KEYS: Record<string, string> = {
+	creator: "creator",
+	lastModifiedBy: "lastModifiedBy",
+	title: "title",
+	subject: "subject",
+	keywords: "keywords",
+	description: "description",
+	revision: "revision",
+	created: "created",
+	modified: "modified",
+	lastPrinted: "lastPrinted",
+	company: "company",
+	manager: "manager",
+	application: "application",
+	appVersion: "appVersion",
+	totalTime: "totalTime",
+	template: "template",
+	custom: "custom",
+	"comment.author": "commentAuthor",
+	"comment.text": "commentText",
+	person: "person",
+	rsid: "rsid",
+	"trackedChange.author": "trackedChangeAuthor",
+	"media.exif": "mediaExif",
+	"device.make": "deviceMake",
+	"device.model": "deviceModel",
+	"device.lens": "deviceLens",
+	software: "software",
+	"author.name": "authorName",
+	"author.copyright": "authorCopyright",
+	"timestamp.original": "timestampOriginal",
+	"timestamp.digitized": "timestampDigitized",
+	"timestamp.modified": "timestampModified",
+	"timestamp.created": "timestampCreation",
+	"timestamp.creation": "timestampCreation",
+	"timestamp.modification": "timestampModification",
+	"location.city": "locationCity",
+	"gps.position": "gpsPosition",
+	"device.serial": "deviceSerial",
+	"thumbnail.embedded": "thumbnailEmbedded",
+	orientation: "orientation",
+	icc: "icc",
+	c2pa: "c2pa",
+	comment: "comment",
+	"segment.unknown": "segmentUnknown",
+	xmp: "xmp",
+	signature: "signature",
+	"rawprofile.exif": "rawprofileExif",
+};
+
+function entryLabel(t: WorkspaceTranslations, entry: Entry): string {
+	if (entry.key === "custom") {
+		const name = entry.label.match(/^Custom property \((.+)\)$/)?.[1];
+		return name
+			? t("entryLabels.customNamed", { name })
+			: t("entryLabels.custom");
 	}
-	if (code === "FILE_TOO_LARGE")
-		return "This file is over the 256 MB per-file limit.";
-	if (code === "BATCH_TOO_LARGE")
-		return "This batch exceeds the 1 GB in-memory limit.";
-	if (code === "CANCELLED") return "Processing was cancelled.";
-	return message || "The file could not be processed.";
+	if (entry.key === "trackedChange.author") {
+		const part = entry.label.match(/^Tracked-change author \((.+)\)$/)?.[1];
+		return part
+			? t("entryLabels.trackedChangeAuthorNamed", { part })
+			: t("entryLabels.trackedChangeAuthor");
+	}
+	if (entry.key === "media.exif") {
+		const name = entry.label.match(/^Embedded image metadata \((.+)\)$/)?.[1];
+		return name
+			? t("entryLabels.mediaExifNamed", { name })
+			: t("entryLabels.mediaExif");
+	}
+	const key = ENTRY_LABEL_KEYS[entry.key];
+	return key ? t(`entryLabels.${key}`) : entry.label;
+}
+
+function warningText(t: WorkspaceTranslations, warning: string): string {
+	if (warning.startsWith("VERIFY_LEFTOVER:")) {
+		return t("receipt.warnings.VERIFY_LEFTOVER", {
+			key: warning.slice("VERIFY_LEFTOVER:".length),
+		});
+	}
+	const knownWarnings = new Set([
+		"COMMENTS_PRESENT",
+		"TRACKED_CHANGES_PRESENT",
+		"EMBEDDED_IMAGES_NOT_CLEANED",
+		"SIGNATURES_INVALIDATED",
+		"EMBEDDED_IMAGES_NOT_PROCESSED",
+		"C2PA_KEPT",
+		"TIMESTAMPS_NOT_PRESERVED_IN_V1",
+	]);
+	return knownWarnings.has(warning)
+		? t(`receipt.warnings.${warning}`)
+		: warning;
 }
 
 function severityClasses(severity: Severity): string {
@@ -114,10 +201,23 @@ function SeverityDot({ severity }: { severity: Severity }) {
 }
 
 function RiskSummary({ report }: { report: MetadataReport }) {
+	const t = useTranslations("Workspace");
 	const items: Array<{ severity: Severity; label: string; count: number }> = [
-		{ severity: "high", label: "high", count: report.riskSummary.high },
-		{ severity: "medium", label: "medium", count: report.riskSummary.medium },
-		{ severity: "low", label: "low", count: report.riskSummary.low },
+		{
+			severity: "high",
+			label: t("severity.high"),
+			count: report.riskSummary.high,
+		},
+		{
+			severity: "medium",
+			label: t("severity.medium"),
+			count: report.riskSummary.medium,
+		},
+		{
+			severity: "low",
+			label: t("severity.low"),
+			count: report.riskSummary.low,
+		},
 	];
 	return (
 		<div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
@@ -132,19 +232,20 @@ function RiskSummary({ report }: { report: MetadataReport }) {
 }
 
 function ReportView({ report }: { report: MetadataReport }) {
+	const t = useTranslations("Workspace");
 	return (
 		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
 			<div className="mb-4 flex items-center justify-between gap-3">
 				<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-					Metadata report
+					{t("report.title")}
 				</p>
 				<p className="font-mono text-[10px] text-faint">
-					{formatBytes(report.byteLength)} scanned
+					{t("report.scanned", { bytes: formatBytes(report.byteLength) })}
 				</p>
 			</div>
 			{report.entries.length === 0 ? (
 				<div className="rounded-compact border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
-					No supported metadata was found in this file.
+					{t("report.empty")}
 				</div>
 			) : (
 				<div className="space-y-5">
@@ -162,7 +263,7 @@ function ReportView({ report }: { report: MetadataReport }) {
 									id={`${category}-${report.format}`}
 									className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted"
 								>
-									{CATEGORY_LABELS[category]}
+									{t(`categories.${category}`)}
 								</h3>
 								<div className="mt-2 divide-y divide-line rounded-compact border border-line bg-bg">
 									{entries.map((entry) => (
@@ -196,13 +297,16 @@ function gpsCoordinates(entry: Entry): [number, number] | null {
 }
 
 function EntryRow({ entry }: { entry: Entry }) {
+	const t = useTranslations("Workspace");
 	const severity = entry.risk?.severity;
 	const coordinates = gpsCoordinates(entry);
 	return (
 		<div className="px-3.5 py-3 sm:px-4">
 			<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
 				<div className="min-w-0">
-					<p className="text-sm font-medium text-text">{entry.label}</p>
+					<p className="text-sm font-medium text-text">
+						{entryLabel(t, entry)}
+					</p>
 					<p className="mt-1 break-words text-sm leading-6 text-muted">
 						{coordinates
 							? formatGpsCoordinates(coordinates[0], coordinates[1])
@@ -217,13 +321,13 @@ function EntryRow({ entry }: { entry: Entry }) {
 						className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] ${severityClasses(severity)}`}
 					>
 						<SeverityDot severity={severity} />
-						{severity}
+						{t(`severity.${severity}`)}
 					</span>
 				) : null}
 			</div>
 			{entry.risk ? (
 				<p className="mt-2 max-w-3xl text-xs leading-5 text-faint">
-					{riskText(entry.risk.code, entry.risk.params)}
+					{riskText(t, entry.risk.code, entry.risk.params)}
 				</p>
 			) : null}
 		</div>
@@ -237,6 +341,7 @@ function DiffEntry({
 	entry: Entry;
 	state: "removed" | "retained";
 }) {
+	const t = useTranslations("Workspace");
 	const severity =
 		entry.category === "privacy" ? entry.risk?.severity : undefined;
 	return (
@@ -248,7 +353,7 @@ function DiffEntry({
 			}`}
 		>
 			{severity ? <SeverityDot severity={severity} /> : null}
-			<span className="min-w-0 truncate">{entry.label}</span>
+			<span className="min-w-0 truncate">{entryLabel(t, entry)}</span>
 		</li>
 	);
 }
@@ -260,6 +365,7 @@ function ReceiptView({
 	receipt: CleanReceipt;
 	report: MetadataReport;
 }) {
+	const t = useTranslations("Workspace");
 	return (
 		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
 			<div
@@ -280,14 +386,10 @@ function ReceiptView({
 					<p
 						className={`text-sm font-medium ${receipt.verified ? "text-success" : "text-warning"}`}
 					>
-						{receipt.verified
-							? "Verified: no supported privacy metadata remains"
-							: "Verification needs attention"}
+						{receipt.verified ? t("receipt.verified") : t("receipt.unverified")}
 					</p>
 					<p className="mt-1 text-xs leading-5 text-muted">
-						{receipt.removed.length} field
-						{receipt.removed.length === 1 ? "" : "s"} removed. Rendering
-						metadata is retained when needed to preserve the file.
+						{t("receipt.summary", { count: receipt.removed.length })}
 					</p>
 				</div>
 			</div>
@@ -295,10 +397,10 @@ function ReceiptView({
 				<div className="rounded-compact border border-line bg-bg p-3">
 					<div className="flex items-center justify-between gap-3">
 						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-							Before
+							{t("receipt.before")}
 						</h3>
 						<span className="font-mono text-[9px] text-faint">
-							{report.entries.length} fields
+							{t("receipt.fields", { count: report.entries.length })}
 						</span>
 					</div>
 					{report.entries.length > 0 ? (
@@ -316,16 +418,16 @@ function ReceiptView({
 							))}
 						</ul>
 					) : (
-						<p className="mt-2 text-xs text-faint">No fields found.</p>
+						<p className="mt-2 text-xs text-faint">{t("receipt.noFields")}</p>
 					)}
 				</div>
 				<div className="rounded-compact border border-line bg-bg p-3">
 					<div className="flex items-center justify-between gap-3">
 						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-							After
+							{t("receipt.after")}
 						</h3>
 						<span className="font-mono text-[9px] text-faint">
-							{receipt.retained.length} fields
+							{t("receipt.fields", { count: receipt.retained.length })}
 						</span>
 					</div>
 					{receipt.retained.length > 0 ? (
@@ -336,14 +438,17 @@ function ReceiptView({
 						</ul>
 					) : (
 						<p className="mt-2 rounded-small border border-success/20 bg-success/10 px-2.5 py-2 text-xs text-success">
-							No supported metadata remains.
+							{t("receipt.noneRemain")}
 						</p>
 					)}
 				</div>
 			</div>
 			{receipt.warnings.length > 0 ? (
 				<div className="mt-4 rounded-compact border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-5 text-warning">
-					<strong>Notices:</strong> {receipt.warnings.join("; ")}
+					<strong>{t("receipt.notices")}</strong>{" "}
+					{receipt.warnings
+						.map((warning) => warningText(t, warning))
+						.join("; ")}
 				</div>
 			) : null}
 		</div>
@@ -363,6 +468,7 @@ function FileCard({
 	onRemove: () => void;
 	onDownload: () => void;
 }) {
+	const t = useTranslations("Workspace");
 	const isWorking =
 		item.status === "queued" ||
 		item.status === "reading" ||
@@ -387,7 +493,7 @@ function FileCard({
 							</h2>
 							{item.report ? (
 								<span className="rounded-pill border border-line-strong bg-surface-2 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] text-muted">
-									{item.report.format}
+									{t(`formatBadges.${item.report.format}`)}
 								</span>
 							) : null}
 						</div>
@@ -410,7 +516,7 @@ function FileCard({
 										aria-hidden="true"
 									/>
 								) : null}
-								{STATUS_LABELS[item.status]}
+								{t(`statuses.${item.status}`)}
 							</span>
 						</div>
 						{item.report ? (
@@ -427,7 +533,7 @@ function FileCard({
 							type="button"
 							onClick={onClean}
 						>
-							Clean
+							{t("buttons.clean")}
 						</button>
 					) : null}
 					{item.status === "cleaned" && item.cleanedBytes ? (
@@ -437,7 +543,7 @@ function FileCard({
 							onClick={onDownload}
 						>
 							<Download className="size-3.5" aria-hidden="true" />
-							Download
+							{t("buttons.download")}
 						</button>
 					) : null}
 					{item.report ? (
@@ -446,7 +552,10 @@ function FileCard({
 							type="button"
 							onClick={onToggle}
 							aria-expanded={item.expanded}
-							aria-label={`${item.expanded ? "Hide" : "Show"} report for ${item.file.name}`}
+							aria-label={t(
+								item.expanded ? "buttons.hideReport" : "buttons.showReport",
+								{ file: item.file.name },
+							)}
 						>
 							<ChevronDown
 								className={`size-4 transition-transform motion-reduce:transition-none ${item.expanded ? "rotate-180" : ""}`}
@@ -458,7 +567,7 @@ function FileCard({
 						className="inline-flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-muted hover:bg-surface-hover hover:text-danger"
 						type="button"
 						onClick={onRemove}
-						aria-label={`Remove ${item.file.name}`}
+						aria-label={t("buttons.remove", { file: item.file.name })}
 					>
 						<Trash2 className="size-4" aria-hidden="true" />
 					</button>
@@ -470,7 +579,7 @@ function FileCard({
 						className="mt-0.5 size-3.5 shrink-0"
 						aria-hidden="true"
 					/>
-					{friendlyError(item.error.code, item.error.message)}
+					{friendlyError(t, item.error.code)}
 				</div>
 			) : null}
 			{item.expanded && item.report ? (
@@ -484,6 +593,7 @@ function FileCard({
 }
 
 export function MetadataWorkspace() {
+	const t = useTranslations("Workspace");
 	const [items, setItems] = useState<FileItem[]>([]);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [dragging, setDragging] = useState(false);
@@ -500,21 +610,24 @@ export function MetadataWorkspace() {
 
 	useEffect(() => () => pool.terminate(), [pool]);
 
-	const updateItem = useCallback((id: string, update: Partial<FileItem>) => {
-		setItems((current) =>
-			current.map((item) => (item.id === id ? { ...item, ...update } : item)),
-		);
-		if (update.status) {
-			setItems((current) => {
-				const item = current.find((i) => i.id === id);
-				if (item)
-					setAnnouncement(
-						`${item.file.name}: ${STATUS_LABELS[update.status as FileStatus]}`,
-					);
-				return current;
-			});
-		}
-	}, []);
+	const updateItem = useCallback(
+		(id: string, update: Partial<FileItem>) => {
+			setItems((current) =>
+				current.map((item) => (item.id === id ? { ...item, ...update } : item)),
+			);
+			if (update.status) {
+				setItems((current) => {
+					const item = current.find((i) => i.id === id);
+					if (item)
+						setAnnouncement(
+							`${item.file.name}: ${t(`statuses.${update.status as FileStatus}`)}`,
+						);
+					return current;
+				});
+			}
+		},
+		[t],
+	);
 
 	const processFile = useCallback(
 		(item: FileItem) => {
@@ -523,7 +636,7 @@ export function MetadataWorkspace() {
 					status: "error",
 					error: {
 						code: "FILE_TOO_LARGE",
-						message: "File is larger than 256 MB.",
+						message: t("errors.FILE_TOO_LARGE"),
 					},
 				});
 				return;
@@ -546,12 +659,12 @@ export function MetadataWorkspace() {
 							status: "error",
 							error: {
 								code: "PROCESSING_ERROR",
-								message: "The file could not be processed.",
+								message: t("errors.PROCESSING_ERROR"),
 							},
 						});
 				});
 		},
-		[pool, updateItem],
+		[pool, t, updateItem],
 	);
 
 	const addFiles = useCallback(
@@ -607,12 +720,12 @@ export function MetadataWorkspace() {
 							status: "error",
 							error: {
 								code: "PROCESSING_ERROR",
-								message: "The file could not be cleaned.",
+								message: t("errors.clean"),
 							},
 						});
 				});
 		},
-		[items, pool, updateItem],
+		[items, pool, t, updateItem],
 	);
 
 	const cleanAll = useCallback(() => {
@@ -660,14 +773,10 @@ export function MetadataWorkspace() {
 				})),
 			);
 			downloadBytes(bytes, "maralys-cleaned.zip", "application/zip");
-		} catch (error: unknown) {
-			setNotice(
-				error instanceof Error
-					? error.message
-					: "The ZIP could not be created.",
-			);
+		} catch {
+			setNotice(t("errors.zip"));
 		}
-	}, [downloadBytes, items, pool]);
+	}, [downloadBytes, items, pool, t]);
 
 	const handleDrop = (event: React.DragEvent<HTMLButtonElement>) => {
 		event.preventDefault();
@@ -688,13 +797,13 @@ export function MetadataWorkspace() {
 				{announcement}
 			</span>
 			<div className="flex items-center justify-between border-line border-b px-5 py-3 font-mono text-[10px] uppercase tracking-[0.12em] text-muted sm:px-6">
-				<span>Inspection field</span>
+				<span>{t("field.title")}</span>
 				<span className="inline-flex items-center gap-1.5">
 					<span
 						className="size-1.5 rounded-full bg-success"
 						aria-hidden="true"
 					/>
-					Local only
+					{t("field.local")}
 				</span>
 			</div>
 			<div className="p-3 sm:p-5">
@@ -716,7 +825,7 @@ export function MetadataWorkspace() {
 						}
 					}}
 					tabIndex={0}
-					aria-label="Choose files to inspect"
+					aria-label={t("field.chooseLabel")}
 				>
 					<input
 						ref={inputRef}
@@ -737,13 +846,11 @@ export function MetadataWorkspace() {
 						)}
 					</span>
 					<p className="mt-5 text-sm font-medium text-text">
-						Drop files to inspect
+						{t("field.drop")}
 					</p>
-					<p className="mt-2 text-sm text-muted">
-						or choose from your device · JPEG, PNG, WebP, PDF, DOCX
-					</p>
+					<p className="mt-2 text-sm text-muted">{t("field.choose")}</p>
 					<p className="mt-5 font-mono text-[10px] uppercase tracking-[0.1em] text-faint">
-						Nothing is uploaded
+						{t("field.private")}
 					</p>
 				</button>
 			</div>
@@ -755,7 +862,7 @@ export function MetadataWorkspace() {
 						className="text-xs underline"
 						onClick={() => setNotice(null)}
 					>
-						Dismiss
+						{t("buttons.dismiss")}
 					</button>
 				</div>
 			) : null}
@@ -763,7 +870,7 @@ export function MetadataWorkspace() {
 				<div className="mt-6 space-y-3" aria-live="polite">
 					<div className="flex flex-wrap items-center justify-between gap-3 px-1">
 						<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-							{items.length} file{items.length === 1 ? "" : "s"} in field
+							{t("field.count", { count: items.length })}
 						</p>
 						<div className="flex items-center gap-2">
 							{inspectedCount > 0 ? (
@@ -772,7 +879,7 @@ export function MetadataWorkspace() {
 									onClick={cleanAll}
 									className="rounded-control border border-line-strong bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:bg-surface-hover"
 								>
-									Clean all ({inspectedCount})
+									{t("buttons.cleanAll", { count: inspectedCount })}
 								</button>
 							) : null}
 							{cleanedCount >= 2 ? (
@@ -782,7 +889,7 @@ export function MetadataWorkspace() {
 									className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover"
 								>
 									<Download className="size-3.5" aria-hidden="true" />
-									Download all (ZIP)
+									{t("buttons.downloadAll")}
 								</button>
 							) : null}
 						</div>

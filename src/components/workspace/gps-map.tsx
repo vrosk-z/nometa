@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 const MAP_WIDTH = 280;
@@ -174,9 +175,9 @@ function nearestCity(
 	return nearest;
 }
 
-function countryName(countryCode: string): string {
+function countryName(countryCode: string, locale: string): string {
 	return (
-		new Intl.DisplayNames(["en"], { type: "region" }).of(countryCode) ??
+		new Intl.DisplayNames([locale], { type: "region" }).of(countryCode) ??
 		countryCode
 	);
 }
@@ -197,6 +198,8 @@ export function GpsMap({
 	latitude: number;
 	longitude: number;
 }) {
+	const t = useTranslations("Map");
+	const locale = useLocale();
 	const [state, setState] = useState<LoadState>({ status: "loading" });
 
 	useEffect(() => {
@@ -211,46 +214,43 @@ export function GpsMap({
 					});
 				}
 			})
-			.catch((error: unknown) => {
+			.catch(() => {
 				if (active) {
-					setState({
-						status: "error",
-						message:
-							error instanceof Error
-								? error.message
-								: "The offline map data could not be loaded",
-					});
+					setState({ status: "error", message: t("loadError") });
 				}
 			});
 		return () => {
 			active = false;
 		};
-	}, [latitude, longitude]);
+	}, [latitude, longitude, t]);
 
 	if (state.status === "loading") {
 		return (
 			<p className="mt-3 font-mono text-[10px] text-faint" role="status">
-				Loading offline map…
+				{t("loading")}
 			</p>
 		);
 	}
 	if (state.status === "error") {
 		return (
 			<p className="mt-3 text-xs leading-5 text-danger" role="alert">
-				Offline map unavailable: {state.message}
+				{t("unavailable", { message: state.message })}
 			</p>
 		);
 	}
 
 	const [pinX, pinY] = project(latitude, longitude);
 	const [cityName, , , countryCode] = state.data.city;
-	const location = `Near ${cityName}, ${countryName(countryCode)}`;
+	const location = t("near", {
+		city: cityName,
+		country: countryName(countryCode, locale),
+	});
 	const coordinates = formatGpsCoordinates(latitude, longitude);
 
 	return (
 		<figure className="mt-3 w-full max-w-[280px]" data-gps-context="true">
 			<svg
-				aria-label={`Location map for ${coordinates}. ${location}.`}
+				aria-label={t("aria", { coordinates, location })}
 				className="block h-auto w-full overflow-hidden rounded-compact border border-line-strong bg-surface-2"
 				data-gps-map="true"
 				height={MAP_HEIGHT}
@@ -282,7 +282,7 @@ export function GpsMap({
 			<figcaption>
 				<p className="mt-2 text-xs font-medium text-text">{location}</p>
 				<p className="mt-1 font-mono text-[9px] leading-4 text-faint">
-					© GeoNames CC BY 4.0 · Natural Earth
+					{t("attribution")}
 				</p>
 			</figcaption>
 		</figure>
