@@ -242,10 +242,17 @@ MP3/FLAC/GIF/SVG, video (mp4box.js atom surgery), in-place HEIF box surgery.
 
 ## GPS visualization (offline, hard requirement)
 
-Coarse offline context map — bundled Natural Earth country outlines + local
-pin (not a street map; no tile servers, coordinates never leave the browser) +
-offline-geocode-city for country/city naming. Textual coordinates + city as
-the accessible alternative.
+Coarse offline context map — bundled Natural Earth country outlines (public
+domain) + local pin (not a street map; no tile servers, coordinates never
+leave the browser). Textual coordinates + city as the accessible alternative.
+
+Nearest-city naming: own mini-geocoder instead of offline-geocode-city — that
+package's MIT license explicitly covers code only, and its bundled UN/LOCODE
+dataset carries no stated redistribution terms (verified 2026-07-20). We embed
+a trimmed GeoNames cities15000 subset (name, lat/lon, country; ~200 KB gzip,
+lazy-loaded only when a file actually contains GPS) under CC-BY 4.0 with
+attribution in the README and the privacy page, plus a ~50-line grid-index
+nearest-neighbor lookup.
 
 ## Non-goals (v1)
 
