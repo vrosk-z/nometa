@@ -239,7 +239,7 @@ function ReportView({ report }: { report: MetadataReport }) {
 				<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
 					{t("report.title")}
 				</p>
-				<p className="font-mono text-[10px] text-faint">
+				<p className="font-mono text-[10px] text-muted">
 					{t("report.scanned", { bytes: formatBytes(report.byteLength) })}
 				</p>
 			</div>
@@ -326,7 +326,7 @@ function EntryRow({ entry }: { entry: Entry }) {
 				) : null}
 			</div>
 			{entry.risk ? (
-				<p className="mt-2 max-w-3xl text-xs leading-5 text-faint">
+				<p className="mt-2 max-w-3xl text-xs leading-5 text-muted">
 					{riskText(t, entry.risk.code, entry.risk.params)}
 				</p>
 			) : null}
@@ -399,7 +399,7 @@ function ReceiptView({
 						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
 							{t("receipt.before")}
 						</h3>
-						<span className="font-mono text-[9px] text-faint">
+						<span className="font-mono text-[9px] text-muted">
 							{t("receipt.fields", { count: report.entries.length })}
 						</span>
 					</div>
@@ -418,7 +418,7 @@ function ReceiptView({
 							))}
 						</ul>
 					) : (
-						<p className="mt-2 text-xs text-faint">{t("receipt.noFields")}</p>
+						<p className="mt-2 text-xs text-muted">{t("receipt.noFields")}</p>
 					)}
 				</div>
 				<div className="rounded-compact border border-line bg-bg p-3">
@@ -426,7 +426,7 @@ function ReceiptView({
 						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
 							{t("receipt.after")}
 						</h3>
-						<span className="font-mono text-[9px] text-faint">
+						<span className="font-mono text-[9px] text-muted">
 							{t("receipt.fields", { count: receipt.retained.length })}
 						</span>
 					</div>
@@ -793,7 +793,7 @@ export function MetadataWorkspace() {
 
 	return (
 		<div className="mt-14 sm:mt-18" id="file-panel">
-			<span className="sr-only" aria-live="polite" aria-atomic="true">
+			<span className="sr-only" role="status" aria-atomic="true">
 				{announcement}
 			</span>
 			<div className="flex items-center justify-between border-line border-b px-5 py-3 font-mono text-[10px] uppercase tracking-[0.12em] text-muted sm:px-6">
@@ -849,7 +849,7 @@ export function MetadataWorkspace() {
 						{t("field.drop")}
 					</p>
 					<p className="mt-2 text-sm text-muted">{t("field.choose")}</p>
-					<p className="mt-5 font-mono text-[10px] uppercase tracking-[0.1em] text-faint">
+					<p className="mt-5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
 						{t("field.private")}
 					</p>
 				</button>

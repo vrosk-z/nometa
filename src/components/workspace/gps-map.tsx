@@ -226,7 +226,7 @@ export function GpsMap({
 
 	if (state.status === "loading") {
 		return (
-			<p className="mt-3 font-mono text-[10px] text-faint" role="status">
+			<p className="mt-3 font-mono text-[10px] text-muted" role="status">
 				{t("loading")}
 			</p>
 		);
@@ -281,7 +281,7 @@ export function GpsMap({
 			</svg>
 			<figcaption>
 				<p className="mt-2 text-xs font-medium text-text">{location}</p>
-				<p className="mt-1 font-mono text-[9px] leading-4 text-faint">
+				<p className="mt-1 font-mono text-[9px] leading-4 text-muted">
 					{t("attribution")}
 				</p>
 			</figcaption>

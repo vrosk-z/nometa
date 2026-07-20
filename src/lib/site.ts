@@ -6,6 +6,7 @@ export const PAGE_PATHS = [
 	"/what-is-exif",
 	"/what-is-metadata",
 	"/faq",
+	"/developers",
 ] as const;
 export type PagePath = (typeof PAGE_PATHS)[number];
 

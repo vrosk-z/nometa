@@ -9,6 +9,7 @@ export async function SiteFooter() {
 			links: [
 				{ label: t("inspect"), href: "/#file-panel" as const },
 				{ label: t("clean"), href: "/#file-panel" as const },
+				{ label: t("developers"), href: "/developers" as const },
 			],
 		},
 		{

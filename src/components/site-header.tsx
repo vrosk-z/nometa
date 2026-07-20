@@ -2,13 +2,13 @@
 
 import { FileScan, Languages, Moon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Link, usePathname } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
 
 export function SiteHeader() {
 	const t = useTranslations("Header");
 	const locale = useLocale();
 	const pathname = usePathname();
-	const nextLocale = locale === "en" ? "ru" : "en";
+	const router = useRouter();
 
 	return (
 		<header className="border-line border-b bg-bg">
@@ -53,15 +53,25 @@ export function SiteHeader() {
 					>
 						<Moon aria-hidden="true" className="size-4" />
 					</button>
-					<Link
-						href={pathname}
-						locale={nextLocale}
-						hrefLang={nextLocale}
-						aria-label={t("languageSwitch")}
-						className="flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted hover:bg-surface-hover hover:text-text"
-					>
-						<Languages aria-hidden="true" className="size-4" />
-					</Link>
+					<label className="relative flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted hover:bg-surface-hover hover:text-text focus-within:shadow-[var(--focus-ring)]">
+						<span className="sr-only">{t("languageSelector")}</span>
+						<Languages
+							aria-hidden="true"
+							className="pointer-events-none size-4"
+						/>
+						<select
+							value={locale}
+							aria-label={t("languageSelector")}
+							className="absolute inset-0 cursor-pointer opacity-0"
+							onChange={(event) => {
+								const nextLocale = event.target.value === "ru" ? "ru" : "en";
+								router.replace(pathname, { locale: nextLocale });
+							}}
+						>
+							<option value="en">English</option>
+							<option value="ru">Русский</option>
+						</select>
+					</label>
 				</div>
 			</div>
 		</header>

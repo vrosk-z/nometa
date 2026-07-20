@@ -6,7 +6,7 @@
 		"metadata": "File metadata",
 		"faq": "FAQ",
 		"themeSoon": "Theme switcher coming soon",
-		"languageSwitch": "Switch to Russian"
+		"languageSelector": "Language. Current language: English"
 	},
 	"Footer": {
 		"productName": "Maralys Meta",
@@ -18,6 +18,7 @@
 		"exif": "What is EXIF?",
 		"metadata": "What is metadata?",
 		"faq": "FAQ",
+		"developers": "Developers",
 		"navigation": "Footer"
 	},
 	"Landing": {
@@ -224,6 +225,10 @@
 		"faq": {
 			"title": "Metadata cleaner FAQ — Maralys Meta",
 			"description": "Answers about local file processing, supported formats, metadata removal, verification, pricing, and API access."
+		},
+		"developers": {
+			"title": "Maralys Meta API — developer documentation",
+			"description": "Inspect and clean file metadata through the Maralys Meta REST demo API, with curl examples, limits, headers, and error codes."
 		}
 	},
 	"ExifPage": {
@@ -284,6 +289,37 @@
 		"exifLink": "Read the EXIF guide",
 		"toolLink": "Inspect a file locally"
 	},
+	"DevelopersPage": {
+		"eyebrow": "REST demo · v1",
+		"title": "Maralys Meta API",
+		"lead": "The same core that powers the browser tool is available as a REST API for automation and integration. Files are processed in memory and never stored.",
+		"limits": {
+			"title": "Honest limits",
+			"hosted": "The hosted API accepts requests up to 4 MB and is rate-limited to 20 requests per minute per IP.",
+			"reset": "The demo uses an in-memory rate limiter. Its counters reset when the server restarts and are not shared across server instances.",
+			"single": "Each request accepts one file. Batch processing is not available on the hosted API.",
+			"selfHost": "Self-host for larger files or higher throughput"
+		},
+		"endpoints": {
+			"title": "Endpoints",
+			"inspect": "Accepts multipart/form-data with a file field and returns a JSON metadata report.",
+			"clean": "Accepts multipart/form-data with a file field and returns the cleaned file bytes using the input media type.",
+			"curl": "curl example",
+			"reportShape": "MetadataReport shape (abbreviated)"
+		},
+		"headers": {
+			"title": "Response headers",
+			"verified": "true when the cleaned output was re-scanned and no supported privacy metadata remained; otherwise false.",
+			"removed": "The number of metadata entries removed from the file."
+		},
+		"errors": {
+			"title": "Error codes",
+			"FILE_TOO_LARGE": "The complete multipart request exceeds the hosted 4 MB limit.",
+			"RATE_LIMITED": "The IP has sent more than 20 requests in the current sliding one-minute window.",
+			"UNSUPPORTED_FORMAT": "The file bytes do not match JPEG, PNG, WebP, PDF, or DOCX.",
+			"INTERNAL_ERROR": "An unexpected server error occurred."
+		}
+	},
 	"FaqPage": {
 		"eyebrow": "Product answers",
 		"title": "Frequently asked questions",
@@ -302,7 +338,7 @@
 			"q6": "Is this free?",
 			"a6": "Yes. The browser tool is free to use for supported files within its processing limits.",
 			"q7": "Can I use the API?",
-			"a7": "An API-first core and opt-in REST access are planned, but the public API is not available yet. The browser tool remains the current supported interface.",
+			"a7": "Yes. The public demo REST API supports single files up to 4 MB and 20 requests per minute per IP. See the Developers page for endpoints and examples.",
 			"q8": "Does cleaning change the original file?",
 			"a8": "No. Maralys Meta creates a separate cleaned copy for download. Your original file is not modified."
 		},

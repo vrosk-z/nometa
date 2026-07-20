@@ -290,5 +290,5 @@ nearest-neighbor lookup.
       fflate ZIP mtime pinned to 1980 (no wall-clock leak).
 - [ ] Phase 3: full UI (batch dropzone → worker → report → clean → download),
       diff, batch ZIP, GPS map, loading/error/empty states, i18n (ru/en), SEO
-- [ ] Phase 4: demo REST (4 MB cap) + /developers, a11y pass, Lighthouse budget
+- [x] Phase 4: demo REST (4 MB cap) + /developers, a11y pass, Lighthouse budget
 - [ ] Phase 5: README, screenshots, demo video, Vercel deploy
