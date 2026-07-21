@@ -9,6 +9,7 @@
 		"dev": "next dev",
 		"build": "next build",
 		"start": "next start",
+		"start:docker": "docker compose up --build",
 		"test": "npm -w @maralys/core run test",
 		"typecheck": "tsc --noEmit && tsc -p packages/core --noEmit",
 		"lint": "biome check .",

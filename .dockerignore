@@ -1,0 +1,25 @@
+# Dependencies and build artifacts are recreated inside the image
+node_modules
+**/node_modules
+.next
+out
+build
+
+# VCS and local scratch
+.git
+.gitignore
+.spike
+
+# Test fixtures are not needed at runtime (build transpiles only src)
+packages/core/test
+
+# Docker / CI meta
+Dockerfile
+.dockerignore
+docker-compose.yml
+
+# Editor / OS noise
+.DS_Store
+*.pem
+npm-debug.log*
+*.tsbuildinfo

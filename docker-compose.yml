@@ -1,0 +1,19 @@
+services:
+  maralys-meta:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: maralys-meta:local
+    ports:
+      # Host port is overridable; the container always listens on 3000.
+      - "${MARALYS_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+    restart: unless-stopped
+    # Stateless by design: no volumes, no external services.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/en"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
