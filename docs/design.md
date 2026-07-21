@@ -81,5 +81,14 @@ Accent is a single saturated cobalt blue (paste uses `#356df3`, share
 
 ## Application to Meta
 
-Adopt paste's core tokens verbatim + share's radius scale and shadow
-conventions. Dark-first. Lucide icons. 150ms transitions. RU-default/EN.
+Adopt paste's core tokens + share's radius scale and shadow conventions.
+Dark-first. Lucide icons. 150ms transitions. RU-default/EN.
+
+Meta completes the unspecified light tokens with `--accent-strong: #005bb0`,
+`--secondary: #151519`, `--secondary-text: #f4f4f5`,
+`--secondary-hover: #26262b`, `--code-bg: #ececee`,
+`--code-surface: #f7f7f8`, and `--code-text: #26262b`. For WCAG AA on
+tinted status surfaces, Meta uses darker light-theme semantic colors:
+`--success: #14754b`, `--warning: #875a00`, and `--danger: #bb2e2e`.
+Essential control borders and focus rings are also stronger than the extracted
+source values; decorative hairlines remain deliberately subtle.

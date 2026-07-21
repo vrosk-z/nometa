@@ -5,7 +5,8 @@
 		"exif": "Что такое EXIF?",
 		"metadata": "Метаданные файлов",
 		"faq": "Вопросы",
-		"themeSoon": "Переключатель темы скоро появится",
+		"themeToggleDark": "Переключить на тёмную тему",
+		"themeToggleLight": "Переключить на светлую тему",
 		"languageSelector": "Язык. Текущий язык: русский"
 	},
 	"Footer": {
@@ -45,7 +46,9 @@
 		"severity": {
 			"high": "высокий",
 			"medium": "средний",
-			"low": "низкий"
+			"low": "низкий",
+			"neutral": "нейтральный",
+			"legend": "Шкала серьёзности"
 		},
 		"errors": {
 			"UNSUPPORTED_FORMAT": "Этот тип файла пока не поддерживается. Используйте JPEG, PNG, WebP, PDF или DOCX.",

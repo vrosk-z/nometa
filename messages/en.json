@@ -5,7 +5,8 @@
 		"exif": "What is EXIF?",
 		"metadata": "File metadata",
 		"faq": "FAQ",
-		"themeSoon": "Theme switcher coming soon",
+		"themeToggleDark": "Switch to dark theme",
+		"themeToggleLight": "Switch to light theme",
 		"languageSelector": "Language. Current language: English"
 	},
 	"Footer": {
@@ -45,7 +46,9 @@
 		"severity": {
 			"high": "high",
 			"medium": "medium",
-			"low": "low"
+			"low": "low",
+			"neutral": "neutral",
+			"legend": "Severity scale"
 		},
 		"errors": {
 			"UNSUPPORTED_FORMAT": "This file type is not supported yet. Try JPEG, PNG, WebP, PDF, or DOCX.",

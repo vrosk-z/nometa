@@ -11,8 +11,8 @@
 	--text: #f4f4f5;
 	--muted: #f4f4f599;
 	--faint: #f4f4f557;
-	--line: #1515191f;
-	--line-strong: #15151938;
+	--line: #f4f4f526;
+	--line-strong: #6a6a72;
 	--accent: #2f6bff;
 	--accent-hover: #4d7cf4;
 	--accent-soft: #2f6bff2e;
@@ -39,7 +39,7 @@
 		"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
 		sans-serif;
 	--font-family-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
-	--focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+	--focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 80%, transparent);
 	--transition-standard: 150ms;
 }
 
@@ -54,14 +54,21 @@
 	--muted: #151519a3;
 	--faint: #1515196b;
 	--line: #d2d2d7;
-	--line-strong: #b9bbc3;
+	--line-strong: #81828a;
 	--accent: #0074e4;
 	--accent-hover: #0869c6;
 	--accent-soft: #0074e41a;
 	--accent-text: #fff;
-	--success: #188657;
-	--warning: #9a6800;
-	--danger: #d63d3d;
+	--accent-strong: #005bb0;
+	--secondary: #151519;
+	--secondary-text: #f4f4f5;
+	--secondary-hover: #26262b;
+	--success: #14754b;
+	--warning: #875a00;
+	--danger: #bb2e2e;
+	--code-bg: #ececee;
+	--code-surface: #f7f7f8;
+	--code-text: #26262b;
 	--shadow-page: 0 24px 70px #1919201c;
 	--shadow-panel: 0 22px 54px #0f172a12;
 }

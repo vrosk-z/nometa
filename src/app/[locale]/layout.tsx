@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import Script from "next/script";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { SiteFooter } from "@/components/site-footer";
@@ -25,7 +26,12 @@ export default async function LocaleLayout({
 	setRequestLocale(locale);
 
 	return (
-		<html lang={locale} data-theme="dark">
+		<html lang={locale} data-theme="dark" suppressHydrationWarning>
+			<head>
+				<Script id="theme-init" strategy="beforeInteractive">
+					{`try{const stored=localStorage.getItem("theme");const theme=stored==="dark"||stored==="light"?stored:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=theme}catch{}`}
+				</Script>
+			</head>
 			<body className="flex min-h-dvh flex-col bg-bg text-text antialiased">
 				<NextIntlClientProvider>
 					<SiteHeader />

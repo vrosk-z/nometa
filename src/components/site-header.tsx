@@ -1,14 +1,52 @@
 "use client";
 
-import { FileScan, Languages, Moon } from "lucide-react";
+import { FileScan, Languages, Moon, Sun } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useSyncExternalStore } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
+
+type Theme = "dark" | "light";
+
+const themeMediaQuery = "(prefers-color-scheme: dark)";
+
+function currentTheme(): Theme {
+	return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+}
+
+function subscribeToTheme(onStoreChange: () => void): () => void {
+	const media = window.matchMedia(themeMediaQuery);
+	const observer = new MutationObserver(onStoreChange);
+	observer.observe(document.documentElement, {
+		attributes: true,
+		attributeFilter: ["data-theme"],
+	});
+	media.addEventListener("change", onStoreChange);
+	return () => {
+		observer.disconnect();
+		media.removeEventListener("change", onStoreChange);
+	};
+}
+
+function serverTheme(): Theme {
+	return "dark";
+}
 
 export function SiteHeader() {
 	const t = useTranslations("Header");
 	const locale = useLocale();
 	const pathname = usePathname();
 	const router = useRouter();
+	const theme = useSyncExternalStore(
+		subscribeToTheme,
+		currentTheme,
+		serverTheme,
+	);
+	const nextTheme: Theme = theme === "dark" ? "light" : "dark";
+
+	function toggleTheme(): void {
+		document.documentElement.dataset.theme = nextTheme;
+		localStorage.setItem("theme", nextTheme);
+	}
 
 	return (
 		<header className="border-line border-b bg-bg">
@@ -47,11 +85,18 @@ export function SiteHeader() {
 				<div className="flex items-center gap-2">
 					<button
 						type="button"
-						disabled
-						aria-label={t("themeSoon")}
-						className="flex size-9 cursor-not-allowed items-center justify-center rounded-control border border-line-strong bg-surface text-muted opacity-70"
+						onClick={toggleTheme}
+						aria-label={t(
+							nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
+						)}
+						aria-pressed={theme === "light"}
+						className="flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted hover:bg-surface-hover hover:text-text"
 					>
-						<Moon aria-hidden="true" className="size-4" />
+						{theme === "dark" ? (
+							<Sun aria-hidden="true" className="size-4" />
+						) : (
+							<Moon aria-hidden="true" className="size-4" />
+						)}
 					</button>
 					<label className="relative flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted hover:bg-surface-hover hover:text-text focus-within:shadow-[var(--focus-ring)]">
 						<span className="sr-only">{t("languageSelector")}</span>

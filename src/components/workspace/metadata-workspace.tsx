@@ -178,20 +178,27 @@ function warningText(t: WorkspaceTranslations, warning: string): string {
 		: warning;
 }
 
-function severityClasses(severity: Severity): string {
+type SeverityLevel = Severity | "neutral";
+
+const SEVERITY_LEVELS: SeverityLevel[] = ["high", "medium", "low", "neutral"];
+
+function severityClasses(severity: SeverityLevel): string {
 	if (severity === "high") return "border-danger/35 bg-danger/10 text-danger";
 	if (severity === "medium")
 		return "border-warning/35 bg-warning/10 text-warning";
-	return "border-success/35 bg-success/10 text-success";
+	if (severity === "low") return "border-success/35 bg-success/10 text-success";
+	return "border-line-strong bg-surface-2 text-muted";
 }
 
-function SeverityDot({ severity }: { severity: Severity }) {
+function SeverityDot({ severity }: { severity: SeverityLevel }) {
 	const color =
 		severity === "high"
 			? "bg-danger"
 			: severity === "medium"
 				? "bg-warning"
-				: "bg-success";
+				: severity === "low"
+					? "bg-success"
+					: "bg-muted";
 	return (
 		<span
 			className={`inline-block size-2 rounded-full ${color}`}
@@ -200,34 +207,44 @@ function SeverityDot({ severity }: { severity: Severity }) {
 	);
 }
 
+function neutralEntryCount(report: MetadataReport): number {
+	return report.entries.filter((entry) => !entry.risk).length;
+}
+
 function RiskSummary({ report }: { report: MetadataReport }) {
 	const t = useTranslations("Workspace");
-	const items: Array<{ severity: Severity; label: string; count: number }> = [
-		{
-			severity: "high",
-			label: t("severity.high"),
-			count: report.riskSummary.high,
-		},
-		{
-			severity: "medium",
-			label: t("severity.medium"),
-			count: report.riskSummary.medium,
-		},
-		{
-			severity: "low",
-			label: t("severity.low"),
-			count: report.riskSummary.low,
-		},
-	];
+	const counts: Record<SeverityLevel, number> = {
+		high: report.riskSummary.high,
+		medium: report.riskSummary.medium,
+		low: report.riskSummary.low,
+		neutral: neutralEntryCount(report),
+	};
 	return (
 		<div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
-			{items.map((item) => (
-				<span className="inline-flex items-center gap-1.5" key={item.severity}>
-					<SeverityDot severity={item.severity} />
-					{item.count} {item.label}
+			{SEVERITY_LEVELS.map((severity) => (
+				<span className="inline-flex items-center gap-1.5" key={severity}>
+					<SeverityDot severity={severity} />
+					{counts[severity]} {t(`severity.${severity}`)}
 				</span>
 			))}
 		</div>
+	);
+}
+
+function SeverityLegend() {
+	const t = useTranslations("Workspace");
+	return (
+		<ul
+			aria-label={t("severity.legend")}
+			className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-compact border border-line bg-surface px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
+		>
+			{SEVERITY_LEVELS.map((severity) => (
+				<li className="inline-flex items-center gap-1.5" key={severity}>
+					<SeverityDot severity={severity} />
+					{t(`severity.${severity}`)}
+				</li>
+			))}
+		</ul>
 	);
 }
 
@@ -249,6 +266,7 @@ function ReportView({ report }: { report: MetadataReport }) {
 				</div>
 			) : (
 				<div className="space-y-5">
+					<SeverityLegend />
 					{CATEGORY_ORDER.map((category) => {
 						const entries = report.entries.filter(
 							(entry) => entry.category === category,
@@ -298,7 +316,7 @@ function gpsCoordinates(entry: Entry): [number, number] | null {
 
 function EntryRow({ entry }: { entry: Entry }) {
 	const t = useTranslations("Workspace");
-	const severity = entry.risk?.severity;
+	const severity = entry.risk?.severity ?? "neutral";
 	const coordinates = gpsCoordinates(entry);
 	return (
 		<div className="px-3.5 py-3 sm:px-4">
@@ -316,14 +334,12 @@ function EntryRow({ entry }: { entry: Entry }) {
 						<GpsMap latitude={coordinates[0]} longitude={coordinates[1]} />
 					) : null}
 				</div>
-				{severity ? (
-					<span
-						className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] ${severityClasses(severity)}`}
-					>
-						<SeverityDot severity={severity} />
-						{t(`severity.${severity}`)}
-					</span>
-				) : null}
+				<span
+					className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] ${severityClasses(severity)}`}
+				>
+					<SeverityDot severity={severity} />
+					{t(`severity.${severity}`)}
+				</span>
 			</div>
 			{entry.risk ? (
 				<p className="mt-2 max-w-3xl text-xs leading-5 text-muted">
@@ -342,8 +358,10 @@ function DiffEntry({
 	state: "removed" | "retained";
 }) {
 	const t = useTranslations("Workspace");
-	const severity =
-		entry.category === "privacy" ? entry.risk?.severity : undefined;
+	const severity: SeverityLevel =
+		entry.category === "privacy"
+			? (entry.risk?.severity ?? "neutral")
+			: "neutral";
 	return (
 		<li
 			className={`flex items-center gap-2 rounded-small border px-2.5 py-2 text-xs ${
@@ -352,7 +370,7 @@ function DiffEntry({
 					: "border-success/20 bg-success/10 text-success"
 			}`}
 		>
-			{severity ? <SeverityDot severity={severity} /> : null}
+			<SeverityDot severity={severity} />
 			<span className="min-w-0 truncate">{entryLabel(t, entry)}</span>
 		</li>
 	);
