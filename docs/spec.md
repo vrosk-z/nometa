@@ -125,7 +125,11 @@ Node runtime, not only in the browser.
 - i18n: ru + en, localized routes (`/ru/...`, `/en/...`) for SEO.
 - SEO pages: landing, per-format explainers ("what is EXIF"), FAQ — public,
   indexable, localized.
-- Deploy: Vercel.
+- Delivery (decided 2026-07-21, replaces the earlier Vercel plan): self-hosted,
+  one-command local launch — `docker compose up` as the primary path (multi-stage
+  Dockerfile, Next standalone output) plus plain `npm install && npm run build
+  && npm start` as the no-docker alternative. The hosted-API 4 MB/rate limits
+  remain documented as demo limits that self-hosting lifts.
 
 ### Libraries (verified via registry.npmjs.org / api.github.com, 2026-07-19)
 
@@ -291,4 +295,5 @@ nearest-neighbor lookup.
 - [ ] Phase 3: full UI (batch dropzone → worker → report → clean → download),
       diff, batch ZIP, GPS map, loading/error/empty states, i18n (ru/en), SEO
 - [x] Phase 4: demo REST (4 MB cap) + /developers, a11y pass, Lighthouse budget
-- [ ] Phase 5: README, screenshots, demo video, Vercel deploy
+- [ ] Phase 5: one-command local launch (docker compose + npm path), README,
+      screenshots, demo video. NO cloud deploy.
