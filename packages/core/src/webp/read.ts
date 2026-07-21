@@ -186,6 +186,14 @@ const XMP_FIELDS: FieldMap[] = [
 	},
 ];
 
+/** Numeric EXIF orientation (1-8) from a WebP EXIF chunk, if present. */
+export function getWebpOrientation(
+	tags: ExifReader.ExpandedTags,
+): number | undefined {
+	const value = asRecord(tags.exif).Orientation?.value;
+	return typeof value === "number" ? value : undefined;
+}
+
 function pushFields(
 	entries: Entry[],
 	group: Record<string, TagLike>,

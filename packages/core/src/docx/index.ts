@@ -4,6 +4,7 @@ import { hasZipMagic, PART } from "./ooxml";
 import { inspectDocx } from "./read";
 import { stripDocx } from "./strip";
 import { verifyDocx } from "./verify";
+import { writeDocx } from "./write";
 
 /**
  * DOCX / OOXML format module. A DOCX is an OPC package (a ZIP) whose signature
@@ -41,5 +42,6 @@ export const docxModule: FormatModule = {
 	detect: detectDocx,
 	inspect: (bytes) => inspectDocx(bytes),
 	strip: (bytes, options) => stripDocx(bytes, options),
+	write: (bytes, fields, options) => writeDocx(bytes, fields, options),
 	verify: (cleaned) => verifyDocx(cleaned),
 };

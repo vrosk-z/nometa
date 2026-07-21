@@ -4,6 +4,7 @@ import { PNG_SIGNATURE } from "./chunks";
 import { inspectPng } from "./read";
 import { stripPng } from "./strip";
 import { verifyPng } from "./verify";
+import { writePng } from "./write";
 
 export const pngModule: FormatModule = {
 	format: "png",
@@ -14,5 +15,6 @@ export const pngModule: FormatModule = {
 	},
 	strip: (bytes, options) =>
 		stripPng(bytes, { keepTimestamps: options.keepTimestamps }),
+	write: (bytes, fields, options) => writePng(bytes, fields, options),
 	verify: (bytes) => verifyPng(bytes),
 };

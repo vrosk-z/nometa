@@ -36,6 +36,8 @@ export const NS = {
 	ct: "http://schemas.openxmlformats.org/package/2006/content-types",
 	/** OPC relationships. */
 	rels: "http://schemas.openxmlformats.org/package/2006/relationships",
+	/** XML Schema instance (dcterms date xsi:type). */
+	xsi: "http://www.w3.org/2001/XMLSchema-instance",
 } as const;
 
 /** Canonical part paths inside the package. */

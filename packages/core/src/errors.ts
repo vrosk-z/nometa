@@ -8,7 +8,10 @@ export type CoreErrorCode =
 	// Container formats (PDF/DOCX):
 	| "ENCRYPTED"
 	| "ZIP_BOMB"
-	| "INVALID_STRUCTURE";
+	| "INVALID_STRUCTURE"
+	// Metadata editing:
+	| "INVALID_EDIT_VALUE"
+	| "EDIT_UNSUPPORTED";
 
 /**
  * Typed error for all core failures. Every parser boundary throws this with a

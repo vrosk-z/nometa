@@ -3,6 +3,7 @@ import { hasAsciiAt } from "../format";
 import { inspectWebp } from "./read";
 import { stripWebp } from "./strip";
 import { verifyWebp } from "./verify";
+import { writeWebp } from "./write";
 
 /**
  * WebP detection: a RIFF container whose form type is WEBP. Bytes 0-3 are the
@@ -18,5 +19,6 @@ export const webpModule: FormatModule = {
 	detect: detectWebp,
 	inspect: (bytes) => inspectWebp(bytes),
 	strip: (bytes, options) => stripWebp(bytes, options),
+	write: (bytes, fields, options) => writeWebp(bytes, fields, options),
 	verify: (bytes) => verifyWebp(bytes),
 };

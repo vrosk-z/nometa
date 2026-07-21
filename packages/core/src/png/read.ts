@@ -63,6 +63,14 @@ export function loadTags(bytes: Uint8Array): ExifReader.ExpandedTags {
 	}
 }
 
+/** Numeric EXIF orientation (1-8) from a PNG eXIf chunk, if present. */
+export function getPngOrientation(
+	tags: ExifReader.ExpandedTags,
+): number | undefined {
+	const value = asRecord(tags.exif).Orientation?.value;
+	return typeof value === "number" ? value : undefined;
+}
+
 interface FieldMap {
 	tag: string;
 	id: string;

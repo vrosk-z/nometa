@@ -8,6 +8,24 @@ import type {
 /** A value that a format module may produce synchronously or asynchronously. */
 export type Awaitable<T> = T | Promise<T>;
 
+/** Fields a caller may write back into a file via `edit()`. */
+export type EditableKey =
+	| "author.name"
+	| "author.copyright"
+	| "description"
+	| "timestamp.original"
+	| "timestamp.modified"
+	| "gps.position" // value: "lat,lon" signed decimals
+	| "title" // document formats only
+	| "subject"
+	| "keywords";
+
+/** A single field to write. `value` is always a string; format writers parse it. */
+export interface FieldEdit {
+	key: EditableKey;
+	value: string;
+}
+
 export interface InspectResult {
 	entries: Entry[];
 }
@@ -39,6 +57,17 @@ export interface FormatModule {
 	inspect(bytes: Uint8Array): Awaitable<InspectResult>;
 	strip(
 		bytes: Uint8Array,
+		options: ResolvedCleanOptions,
+	): Awaitable<StripResult>;
+	/**
+	 * Clean, then write exactly the provided fields back into the file. Modules
+	 * that cannot write metadata omit this; the top-level `edit()` then throws
+	 * EDIT_UNSUPPORTED. Written fields appear in `retained` with reason
+	 * "user-edit".
+	 */
+	write?(
+		bytes: Uint8Array,
+		fields: FieldEdit[],
 		options: ResolvedCleanOptions,
 	): Awaitable<StripResult>;
 	verify(cleaned: Uint8Array): Awaitable<VerifyResult>;
