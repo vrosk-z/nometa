@@ -34,7 +34,7 @@ export default async function Home({ params }: Props) {
 					</p>
 				</div>
 
-				<div className="relative overflow-hidden rounded-shell border border-line-strong bg-surface shadow-[var(--shadow-panel)]">
+				<div className="relative mt-14 overflow-hidden rounded-shell border border-line-strong bg-surface shadow-[var(--shadow-panel)] sm:mt-18">
 					<MetadataWorkspace />
 				</div>
 			</section>

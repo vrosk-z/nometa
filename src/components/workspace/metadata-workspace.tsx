@@ -810,7 +810,7 @@ export function MetadataWorkspace() {
 	).length;
 
 	return (
-		<div className="mt-14 sm:mt-18" id="file-panel">
+		<div id="file-panel">
 			<span className="sr-only" role="status" aria-atomic="true">
 				{announcement}
 			</span>
