@@ -1,8 +1,13 @@
 import { CoreError } from "@maralys/core";
 
 const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
+/** Per-key request cap within the sliding window. */
 const RATE_LIMIT = 20;
+/** Hard cap on total requests within the window, across every key. */
+const GLOBAL_RATE_LIMIT = 60;
 const RATE_WINDOW_MS = 60_000;
+/** Prune idle keys from `rateWindows` once it grows past this many entries. */
+const RATE_MAP_MAX_ENTRIES = 1000;
 
 const CORS_HEADERS = {
 	"Access-Control-Allow-Headers": "Content-Type",
@@ -16,6 +21,8 @@ const FILE_TOO_LARGE_MESSAGE =
 	"Files must be 4 MB or smaller on the hosted API. Self-host to remove this limit.";
 
 const rateWindows = new Map<string, number[]>();
+/** Timestamps of every request in the window, regardless of key. */
+let globalWindow: number[] = [];
 
 type ErrorBody = {
 	error: string;
@@ -69,9 +76,29 @@ export function errorResponse(
 	});
 }
 
+// X-Forwarded-For (and X-Real-IP) are client-supplied and trivially spoofed
+// without a trusted reverse proxy terminating them in front of this service.
+// The per-IP window below is therefore advisory only — useful when a proxy
+// IS trusted, worthless against an attacker who rotates the header. The
+// global window in `enforceRateLimit` is the hard backstop: it counts every
+// request regardless of key, so XFF rotation cannot buy unlimited buckets.
 function requestIp(request: Request): string {
 	const forwarded = request.headers.get("x-forwarded-for")?.split(",", 1)[0];
 	return forwarded?.trim() || request.headers.get("x-real-ip") || "unknown";
+}
+
+/** Drop keys whose entire timestamp history has aged out of the window, once
+ * the map has grown large enough to bother. Runs inline (no timers) so it
+ * only costs anything on the request that happens to cross the threshold. */
+function pruneRateWindows(cutoff: number): void {
+	if (rateWindows.size <= RATE_MAP_MAX_ENTRIES) {
+		return;
+	}
+	for (const [key, timestamps] of rateWindows) {
+		if (timestamps.every((timestamp) => timestamp <= cutoff)) {
+			rateWindows.delete(key);
+		}
+	}
 }
 
 function enforceRateLimit(request: Request): void {
@@ -81,9 +108,11 @@ function enforceRateLimit(request: Request): void {
 	const active = (rateWindows.get(ip) ?? []).filter(
 		(timestamp) => timestamp > cutoff,
 	);
+	const activeGlobal = globalWindow.filter((timestamp) => timestamp > cutoff);
 
-	if (active.length >= RATE_LIMIT) {
+	if (active.length >= RATE_LIMIT || activeGlobal.length >= GLOBAL_RATE_LIMIT) {
 		rateWindows.set(ip, active);
+		globalWindow = activeGlobal;
 		throw new ApiError(
 			429,
 			"RATE_LIMITED",
@@ -92,7 +121,10 @@ function enforceRateLimit(request: Request): void {
 	}
 
 	active.push(now);
+	activeGlobal.push(now);
 	rateWindows.set(ip, active);
+	globalWindow = activeGlobal;
+	pruneRateWindows(cutoff);
 }
 
 function enforceDeclaredSize(request: Request): void {

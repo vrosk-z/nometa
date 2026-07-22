@@ -171,6 +171,14 @@ export function stripDocx(
 		blankCoreFields(doc, NS.dc, "creator");
 		blankCoreFields(doc, NS.cp, "lastModifiedBy");
 		blankCoreFields(doc, NS.cp, "revision");
+		// Descriptive props (title/subject/keywords/description) are free-text the
+		// author typed and can carry names, matter descriptions, or other identity
+		// leaks; the receipt below reports them as removed, so they must actually
+		// be blanked here rather than left for the writer's edit path to catch.
+		blankCoreFields(doc, NS.dc, "title");
+		blankCoreFields(doc, NS.dc, "subject");
+		blankCoreFields(doc, NS.cp, "keywords");
+		blankCoreFields(doc, NS.dc, "description");
 		if (!options.keepTimestamps) {
 			blankCoreFields(doc, NS.dcterms, "created");
 			blankCoreFields(doc, NS.dcterms, "modified");

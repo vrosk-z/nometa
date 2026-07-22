@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DOMParser, type Document as XmlDocument } from "@xmldom/xmldom";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { docxModule } from "../src/docx/index.js";
 import { CoreError } from "../src/errors.js";
@@ -355,5 +355,49 @@ describe("verify + validity", () => {
 		expect(archiveContains(bytes, "rsid")).toBe(false);
 		// No non-empty author anywhere in the body parts.
 		expect(allAuthors(core).every((a) => a === "")).toBe(true);
+	});
+
+	it("detects a leftover title/subject/keywords/description a clean somehow left behind", async () => {
+		// Crafted directly (not via stripDocx) to prove verifyDocx itself catches
+		// these fields, independent of whether the writer actually blanks them.
+		const core =
+			'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+			'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+			"<dc:title>LEFTOVER_TITLE</dc:title>" +
+			"<dc:subject>LEFTOVER_SUBJECT</dc:subject>" +
+			"<cp:keywords>LEFTOVER_KEYWORDS</cp:keywords>" +
+			"<dc:description>LEFTOVER_DESCRIPTION</dc:description>" +
+			"</cp:coreProperties>";
+		const document =
+			'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+			'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body/></w:document>';
+		const crafted = zipSync({
+			"word/document.xml": strToU8(document),
+			"docProps/core.xml": strToU8(core),
+		});
+
+		const { verified, leftovers } = await docxModule.verify(crafted);
+		expect(verified).toBe(false);
+		const leftoverKeys = leftovers.map((e) => e.key).sort();
+		expect(leftoverKeys).toEqual(
+			["description", "keywords", "subject", "title"].sort(),
+		);
+	});
+
+	it("clean() actually blanks title, matching the receipt's removed claim", async () => {
+		// core-props.docx carries a real dc:title; stripDocx must blank it (not
+		// just claim it in `removed`) or verifyDocx's new title check would fail.
+		const { bytes, removed } = await docxModule.strip(
+			load("core-props.docx"),
+			DEFAULTS,
+		);
+		const core = parsePart(bytes, "docProps/core.xml");
+		expect(firstText(core, DC, "title")).toBe("");
+		expect(archiveContains(bytes, "DOC_TITLE")).toBe(false);
+		expect(removed.some((e) => e.key === "title")).toBe(true);
+
+		const { verified, leftovers } = await docxModule.verify(bytes);
+		expect(leftovers.some((e) => e.key === "title")).toBe(false);
+		expect(verified).toBe(true);
 	});
 });

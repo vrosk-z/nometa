@@ -64,16 +64,6 @@ const DOCX_EDITS: Partial<Record<EditableKey, DocxEditSpec>> = {
 	},
 };
 
-/** Descriptive core props that a non-empty edit must reduce to only the ones
- * written. stripDocx leaves these in the bytes, so the writer blanks any that
- * the caller did not provide. */
-const DESCRIPTIVE: { ns: string; local: string }[] = [
-	{ ns: NS.dc, local: "title" },
-	{ ns: NS.dc, local: "subject" },
-	{ ns: NS.cp, local: "keywords" },
-	{ ns: NS.dc, local: "description" },
-];
-
 /**
  * Normalize an edit date value to W3CDTF (ISO 8601 without milliseconds, the
  * form Word writes for dcterms). Accepts ISO 8601 or the EXIF
@@ -105,14 +95,6 @@ function firstEl(
 	return byTagNS(doc, ns, local)[0] ?? null;
 }
 
-/** Blank the text of the first `ns:local` element, if present. */
-function blankEl(doc: XmlDocument, ns: string, local: string): void {
-	const el = firstEl(doc, ns, local);
-	if (el && (el.textContent ?? "").length > 0) {
-		el.textContent = "";
-	}
-}
-
 /**
  * Set (or create) a core-property element to `value`. dcterms date elements
  * carry the required `xsi:type="dcterms:W3CDTF"` attribute. The coreProperties
@@ -135,10 +117,11 @@ function setEl(doc: XmlDocument, spec: DocxEditSpec, value: string): void {
 
 /**
  * Edit a DOCX: run the metadata strip, then in docProps/core.xml write exactly
- * the provided descriptive/identity/date fields. Descriptive properties the
- * caller did not provide are blanked so the output carries precisely the edit
- * list (the empty-list case is handled by the top-level `edit()`, which routes
- * to `clean()` instead of calling this writer).
+ * the provided descriptive/identity/date fields. stripDocx's always-on
+ * identity pass already blanks every descriptive prop unconditionally, so the
+ * output carries precisely the edit list without any extra blanking here (the
+ * empty-list case is handled by the top-level `edit()`, which routes to
+ * `clean()` instead of calling this writer).
  *
  * `user-edit` retained entries are derived by re-inspecting the output, so their
  * values match a re-inspection (and the edit verifier) exactly.
@@ -151,7 +134,6 @@ export function writeDocx(
 	// Validate and collect specs first so an inapplicable key or bad date fails
 	// before any repacking work.
 	const applies: { spec: DocxEditSpec; value: string }[] = [];
-	const providedLocals = new Set<string>();
 	const writtenReaderKeys = new Set<string>();
 	for (const f of fields) {
 		const spec = DOCX_EDITS[f.key];
@@ -163,7 +145,6 @@ export function writeDocx(
 		}
 		const value = spec.isDate ? toW3cdtf(f.key, f.value) : f.value;
 		applies.push({ spec, value });
-		providedLocals.add(`${spec.ns}|${spec.local}`);
 		writtenReaderKeys.add(spec.readerKey);
 	}
 
@@ -182,13 +163,9 @@ export function writeDocx(
 	}
 
 	const doc = parseXml(corePart);
-	// Blank descriptive props the caller did not provide (strip leaves them).
-	for (const d of DESCRIPTIVE) {
-		if (!providedLocals.has(`${d.ns}|${d.local}`)) {
-			blankEl(doc, d.ns, d.local);
-		}
-	}
-	// Write the provided fields.
+	// Descriptive props the caller did not provide are already blank: stripDocx's
+	// always-on identity strip blanks title/subject/keywords/description
+	// unconditionally. Only the provided fields need writing.
 	for (const { spec, value } of applies) {
 		setEl(doc, spec, value);
 	}

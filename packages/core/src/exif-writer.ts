@@ -100,8 +100,11 @@ function ifdByteSize(entryCount: number): number {
 	return 2 + 12 * entryCount + 4;
 }
 
+/** A [numerator, denominator] RATIONAL pair. */
+type Rational = [number, number];
+
 /** Convert signed decimal degrees to EXIF [deg, min, sec] RATIONAL triples. */
-function gpsRationals(decimal: number): [number, number][] {
+function gpsRationals(decimal: number): [Rational, Rational, Rational] {
 	const abs = Math.abs(decimal);
 	const deg = Math.floor(abs);
 	const minFull = (abs - deg) * 60;
@@ -295,13 +298,13 @@ export function parseGps(value: string): { lat: number; lon: number } {
 	if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
 		throw new CoreError(
 			"INVALID_EDIT_VALUE",
-			`GPS latitude out of range [-90,90]: ${value}`,
+			`Value for "gps.position": GPS latitude out of range [-90,90]: ${value}`,
 		);
 	}
 	if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
 		throw new CoreError(
 			"INVALID_EDIT_VALUE",
-			`GPS longitude out of range [-180,180]: ${value}`,
+			`Value for "gps.position": GPS longitude out of range [-180,180]: ${value}`,
 		);
 	}
 	return { lat, lon };
@@ -347,9 +350,6 @@ export function parseImageFields(fields: FieldEdit[]): ImageEditFields {
 /** Reconstruct the signed decimal a reader will recompute from our rationals. */
 function gpsRoundTrip(decimal: number): number {
 	const [deg, min, sec] = gpsRationals(decimal);
-	if (!deg || !min || !sec) {
-		return decimal;
-	}
 	const magnitude = deg[0] + min[0] / 60 + sec[0] / sec[1] / 3600;
 	return decimal < 0 ? -magnitude : magnitude;
 }

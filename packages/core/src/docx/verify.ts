@@ -24,6 +24,9 @@ export function verifyDocx(cleaned: Uint8Array): VerifyResult {
 
 	// Identity-bearing keys that must be fully gone after a clean. Comment text
 	// (key "comment.text") is content, not identity, so it is excluded here.
+	// title/subject/keywords/description are free-text descriptive props (not
+	// identity in the strict sense) but stripDocx blanks them unconditionally,
+	// so a leftover here means the writer silently failed to blank one.
 	const identityKeys = new Set([
 		"creator",
 		"lastModifiedBy",
@@ -36,6 +39,10 @@ export function verifyDocx(cleaned: Uint8Array): VerifyResult {
 		"person",
 		"rsid",
 		"trackedChange.author",
+		"title",
+		"subject",
+		"keywords",
+		"description",
 	]);
 	const leftovers = entries.filter(
 		(e) => e.category === "privacy" && identityKeys.has(e.key),
