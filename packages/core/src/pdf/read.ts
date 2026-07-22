@@ -4,13 +4,15 @@ import {
 	PDFDict,
 	type PDFDocument,
 	PDFDocument as PDFDocumentClass,
+	PDFHexString,
 	PDFName,
 	PDFNumber,
 	PDFRawStream,
 	PDFStream,
+	PDFString,
 } from "pdf-lib";
 import { CoreError } from "../errors";
-import type { Category, Entry, Risk } from "../report";
+import type { Category, Entry, RawTag, Risk } from "../report";
 
 /**
  * Load a PDF for read-only inspection. `updateMetadata: false` stops pdf-lib
@@ -343,10 +345,35 @@ export function readPdfEntries(doc: PDFDocument): Entry[] {
 	return entries;
 }
 
+/** Build a complete inventory from the PDF Info dictionary and page tree. */
+function buildAllTags(doc: PDFDocument): RawTag[] {
+	const allTags: RawTag[] = [];
+	const info = getInfoDict(doc);
+	if (info) {
+		for (const [name, object] of info.entries()) {
+			const key = name.asString().replace(/^\//, "");
+			const value =
+				object instanceof PDFString || object instanceof PDFHexString
+					? object.decodeText()
+					: object.toString();
+			if (value.length > 0) {
+				allTags.push({ group: "Info", key, label: key, value });
+			}
+		}
+	}
+	allTags.push({
+		group: "Structure",
+		key: "PageCount",
+		label: "Page count",
+		value: String(doc.getPageCount()),
+	});
+	return allTags;
+}
+
 /** Load and read entries in one step. */
 export async function inspectPdf(
 	bytes: Uint8Array,
-): Promise<{ entries: Entry[] }> {
+): Promise<{ entries: Entry[]; allTags: RawTag[] }> {
 	const doc = await loadPdf(bytes);
-	return { entries: readPdfEntries(doc) };
+	return { entries: readPdfEntries(doc), allTags: buildAllTags(doc) };
 }

@@ -8,6 +8,7 @@ import type {
 	FieldEdit,
 	Format,
 	MetadataReport,
+	RawTag,
 	Severity,
 } from "@maralys/core";
 import {
@@ -298,11 +299,46 @@ function SeverityLegend() {
 	);
 }
 
+function RawTagsView({ allTags }: { allTags: RawTag[] | undefined }) {
+	const t = useTranslations("Workspace");
+	if (!allTags || allTags.length === 0) {
+		return (
+			<div className="rounded-compact border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
+				{t("report.noRawTags")}
+			</div>
+		);
+	}
+	const groups = Map.groupBy(allTags, (tag) => tag.group);
+	return (
+		<div className="space-y-4">
+			{Array.from(groups, ([group, tags]) => (
+				<section key={group}>
+					<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+						{group}
+					</h3>
+					<dl className="mt-2 divide-y divide-line overflow-hidden rounded-compact border border-line bg-surface-2 font-mono text-xs">
+						{tags.map((tag) => (
+							<div
+								className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(10rem,0.36fr)_minmax(0,1fr)] sm:gap-4"
+								key={`${tag.key}-${tag.value}`}
+							>
+								<dt className="break-words text-muted">{tag.label}</dt>
+								<dd className="break-all text-text">{tag.value}</dd>
+							</div>
+						))}
+					</dl>
+				</section>
+			))}
+		</div>
+	);
+}
+
 function ReportView({ report }: { report: MetadataReport }) {
 	const t = useTranslations("Workspace");
+	const [tab, setTab] = useState<"overview" | "allFields">("overview");
 	return (
 		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
-			<div className="mb-4 flex items-center justify-between gap-3">
+			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
 				<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
 					{t("report.title")}
 				</p>
@@ -310,7 +346,28 @@ function ReportView({ report }: { report: MetadataReport }) {
 					{t("report.scanned", { bytes: formatBytes(report.byteLength) })}
 				</p>
 			</div>
-			{report.entries.length === 0 ? (
+			<div
+				className="mb-4 inline-flex rounded-control border border-line bg-surface-2 p-0.5"
+				role="tablist"
+			>
+				{(["overview", "allFields"] as const).map((value) => (
+					<button
+						aria-selected={tab === value}
+						className={`rounded-small px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors ${tab === value ? "bg-bg text-text shadow-sm" : "text-muted hover:text-text"}`}
+						key={value}
+						onClick={() => setTab(value)}
+						role="tab"
+						type="button"
+					>
+						{t(
+							`report.${value === "overview" ? "tabOverview" : "tabAllFields"}`,
+						)}
+					</button>
+				))}
+			</div>
+			{tab === "allFields" ? (
+				<RawTagsView allTags={report.allTags} />
+			) : report.entries.length === 0 ? (
 				<div className="rounded-compact border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
 					{t("report.empty")}
 				</div>

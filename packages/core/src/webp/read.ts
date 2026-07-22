@@ -1,6 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
-import type { Category, Entry, Risk } from "../report";
+import { buildAllTags } from "../exif-all-tags";
+import type { Category, Entry, RawTag, Risk } from "../report";
 import { type Chunk, parseWebp, type WebpStructure } from "./chunks";
 
 /**
@@ -58,6 +59,7 @@ export function loadTags(bytes: Uint8Array): ExifReader.ExpandedTags {
 	try {
 		return ExifReader.load(buffer, {
 			expanded: true,
+			includeUnknown: true,
 			domParser: new DOMParser({ onError: onErrorStopParsing }),
 		});
 	} catch (err) {
@@ -223,8 +225,8 @@ function pushFields(
 export function readEntries(
 	bytes: Uint8Array,
 	structure: WebpStructure,
+	tags = loadTags(bytes),
 ): Entry[] {
-	const tags = loadTags(bytes);
 	const entries: Entry[] = [];
 
 	// GPS position (ExifReader pre-computes signed decimals with expanded:true).
@@ -286,11 +288,13 @@ export function readEntries(
 /** Parse the buffer and read entries in one step. */
 export function inspectWebp(bytes: Uint8Array): {
 	entries: Entry[];
+	allTags: RawTag[];
 	structure: WebpStructure;
 } {
 	const structure = parseWebp(bytes);
-	const entries = readEntries(bytes, structure);
-	return { entries, structure };
+	const tags = loadTags(bytes);
+	const entries = readEntries(bytes, structure, tags);
+	return { entries, allTags: buildAllTags(tags), structure };
 }
 
 export type { Chunk };

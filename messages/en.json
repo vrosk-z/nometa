@@ -74,7 +74,10 @@
 		"report": {
 			"title": "Metadata report",
 			"scanned": "{bytes} scanned",
-			"empty": "No supported metadata was found in this file."
+			"empty": "No supported metadata was found in this file.",
+			"tabOverview": "Overview",
+			"tabAllFields": "All fields",
+			"noRawTags": "No metadata found in this file."
 		},
 		"receipt": {
 			"verified": "Verified: no supported privacy metadata remains",

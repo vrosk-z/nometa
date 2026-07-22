@@ -1,6 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
-import type { Category, Entry, Risk } from "../report";
+import { buildAllTags } from "../exif-all-tags";
+import type { Category, Entry, RawTag, Risk } from "../report";
 import { type JpegStructure, parseJpeg, payloadStartsWith } from "./segments";
 
 /**
@@ -55,6 +56,7 @@ export function loadTags(bytes: Uint8Array): ExifReader.ExpandedTags {
 	try {
 		return ExifReader.loadView(view, {
 			expanded: true,
+			includeUnknown: true,
 			domParser: new DOMParser({ onError: onErrorStopParsing }),
 		});
 	} catch (err) {
@@ -295,8 +297,8 @@ function isKnownAppSegment(
 export function readEntries(
 	bytes: Uint8Array,
 	structure: JpegStructure,
+	tags = loadTags(bytes),
 ): Entry[] {
-	const tags = loadTags(bytes);
 	const entries: Entry[] = [];
 
 	// GPS position (ExifReader pre-computes signed decimals with expanded:true).
@@ -442,9 +444,11 @@ export function readEntries(
 /** Parse the buffer and read entries in one step. */
 export function inspectJpeg(bytes: Uint8Array): {
 	entries: Entry[];
+	allTags: RawTag[];
 	structure: JpegStructure;
 } {
 	const structure = parseJpeg(bytes);
-	const entries = readEntries(bytes, structure);
-	return { entries, structure };
+	const tags = loadTags(bytes);
+	const entries = readEntries(bytes, structure, tags);
+	return { entries, allTags: buildAllTags(tags), structure };
 }

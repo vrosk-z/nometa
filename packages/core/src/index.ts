@@ -31,6 +31,7 @@ export type {
 	Entry,
 	Format,
 	MetadataReport,
+	RawTag,
 	ResolvedCleanOptions,
 	RetainedEntry,
 	RetainReason,
@@ -46,6 +47,7 @@ export {
 	FormatSchema,
 	MetadataReportSchema,
 	POLICY_VERSION,
+	RawTagSchema,
 	RetainedEntrySchema,
 	RiskSchema,
 	SCHEMA_VERSION,
@@ -63,7 +65,7 @@ export async function inspect(
 	_opts?: { filename?: string },
 ): Promise<MetadataReport> {
 	const module = resolveModule(bytes);
-	const { entries } = await module.inspect(bytes);
+	const { entries, allTags } = await module.inspect(bytes);
 	return {
 		schemaVersion: SCHEMA_VERSION,
 		policyVersion: POLICY_VERSION,
@@ -71,6 +73,7 @@ export async function inspect(
 		byteLength: bytes.byteLength,
 		entries,
 		riskSummary: summarizeRisks(entries),
+		...(allTags ? { allTags } : {}),
 	};
 }
 

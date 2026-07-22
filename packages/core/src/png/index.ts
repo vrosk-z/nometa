@@ -10,8 +10,8 @@ export const pngModule: FormatModule = {
 	format: "png",
 	detect: (bytes) => startsWithBytes(bytes, PNG_SIGNATURE),
 	inspect: (bytes) => {
-		const { entries } = inspectPng(bytes);
-		return { entries };
+		const { entries, allTags } = inspectPng(bytes);
+		return { entries, allTags };
 	},
 	strip: (bytes, options) =>
 		stripPng(bytes, { keepTimestamps: options.keepTimestamps }),

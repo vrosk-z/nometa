@@ -1,6 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
-import type { Category, Entry, Risk } from "../report";
+import { buildAllTags } from "../exif-all-tags";
+import type { Category, Entry, RawTag, Risk } from "../report";
 import { type PngStructure, parsePng } from "./chunks";
 
 /**
@@ -288,8 +289,8 @@ function pushFields(
 export function readEntries(
 	bytes: Uint8Array,
 	structure: PngStructure,
+	tags = loadTags(bytes),
 ): Entry[] {
-	const tags = loadTags(bytes);
 	const entries: Entry[] = [];
 	// One entry per logical key: EXIF, XMP and text chunks can each carry an
 	// author; we surface the first and skip duplicates so the report is clean.
@@ -351,9 +352,11 @@ export function readEntries(
 /** Parse the buffer and read entries in one step. */
 export function inspectPng(bytes: Uint8Array): {
 	entries: Entry[];
+	allTags: RawTag[];
 	structure: PngStructure;
 } {
 	const structure = parsePng(bytes);
-	const entries = readEntries(bytes, structure);
-	return { entries, structure };
+	const tags = loadTags(bytes);
+	const entries = readEntries(bytes, structure, tags);
+	return { entries, allTags: buildAllTags(tags), structure };
 }

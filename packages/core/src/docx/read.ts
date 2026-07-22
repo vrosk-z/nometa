@@ -1,7 +1,7 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
 import type { Unzipped } from "fflate";
-import type { Category, Entry, Risk } from "../report";
+import type { Category, Entry, RawTag, Risk } from "../report";
 import {
 	allElements,
 	byTagNS,
@@ -403,8 +403,53 @@ export function readEntries(files: Unzipped): Entry[] {
 	return entries;
 }
 
+function addPropertyTags(
+	allTags: RawTag[],
+	part: Uint8Array | undefined,
+	group: "CoreProperties" | "AppProperties",
+	allowedNamespaces: ReadonlySet<string>,
+): void {
+	if (!part) {
+		return;
+	}
+	const doc = parseXml(part);
+	for (const element of allElements(doc)) {
+		if (!element.namespaceURI || !allowedNamespaces.has(element.namespaceURI)) {
+			continue;
+		}
+		const value = textOf(element);
+		if (value.length === 0) {
+			continue;
+		}
+		const key = element.tagName;
+		allTags.push({ group, key, label: key, value });
+	}
+}
+
+function buildAllTags(files: Unzipped): RawTag[] {
+	const allTags: RawTag[] = [];
+	addPropertyTags(
+		allTags,
+		files[PART.core],
+		"CoreProperties",
+		new Set([NS.dc, NS.cp]),
+	);
+	addPropertyTags(allTags, files[PART.app], "AppProperties", new Set([NS.ext]));
+	const partNames = Object.keys(files).sort();
+	allTags.push({
+		group: "Structure",
+		key: "Parts",
+		label: "Part list",
+		value: partNames.join(", "),
+	});
+	return allTags;
+}
+
 /** Unzip and inspect in one step (the FormatModule entry point). */
-export function inspectDocx(bytes: Uint8Array): { entries: Entry[] } {
+export function inspectDocx(bytes: Uint8Array): {
+	entries: Entry[];
+	allTags: RawTag[];
+} {
 	const files = readPackage(bytes);
-	return { entries: readEntries(files) };
+	return { entries: readEntries(files), allTags: buildAllTags(files) };
 }
