@@ -1,8 +1,20 @@
-import type { CleanOptions, CleanReceipt, MetadataReport } from "@maralys/core";
+import type {
+	CleanOptions,
+	CleanReceipt,
+	FieldEdit,
+	MetadataReport,
+} from "@maralys/core";
 
 export type WorkerRequest =
 	| { kind: "inspect"; id: string; file: File }
 	| { kind: "clean"; id: string; file: File; options?: CleanOptions }
+	| {
+			kind: "edit";
+			id: string;
+			file: File;
+			fields: FieldEdit[];
+			options?: CleanOptions;
+	  }
 	| {
 			kind: "zip";
 			id: string;
@@ -15,6 +27,12 @@ export type WorkerResponse =
 			kind: "cleaned";
 			id: string;
 			bytes: Uint8Array;
+			receipt: CleanReceipt;
+	  }
+	| {
+			kind: "edited";
+			id: string;
+			bytes: ArrayBuffer;
 			receipt: CleanReceipt;
 	  }
 	| { kind: "zipped"; id: string; bytes: Uint8Array }

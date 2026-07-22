@@ -1,4 +1,9 @@
-import type { CleanOptions, CleanReceipt, MetadataReport } from "@maralys/core";
+import type {
+	CleanOptions,
+	CleanReceipt,
+	FieldEdit,
+	MetadataReport,
+} from "@maralys/core";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 
 const MAX_FILE_BYTES = 256 * 1024 * 1024;
@@ -78,6 +83,29 @@ export class WorkerPool {
 				);
 			}
 			return { bytes: response.bytes, receipt: response.receipt };
+		});
+	}
+
+	edit(
+		file: File,
+		fields: FieldEdit[],
+		options?: CleanOptions,
+	): Promise<{ bytes: Uint8Array; receipt: CleanReceipt }> {
+		return this.enqueue(
+			{ kind: "edit", id: this.nextId(), file, fields, options },
+			file.size,
+			"edit",
+		).then((response) => {
+			if (response.kind !== "edited") {
+				throw new WorkerTaskError(
+					"PROCESSING_ERROR",
+					"Unexpected worker response.",
+				);
+			}
+			return {
+				bytes: new Uint8Array(response.bytes),
+				receipt: response.receipt,
+			};
 		});
 	}
 

@@ -39,6 +39,9 @@
 			"queued": "Queued",
 			"reading": "Reading",
 			"inspected": "Inspected",
+			"editing": "Editing",
+			"saving": "Saving edits",
+			"edited": "Edited",
 			"cleaning": "Cleaning",
 			"cleaned": "Cleaned",
 			"error": "Error"
@@ -77,6 +80,9 @@
 			"verified": "Verified: no supported privacy metadata remains",
 			"unverified": "Verification needs attention",
 			"summary": "{count, plural, one {# field removed.} other {# fields removed.}} Rendering metadata is retained when needed to preserve the file.",
+			"editedVerified": "Verified: edits written",
+			"editSummary": "{written, plural, one {# field written.} other {# fields written.}} {removed, plural, one {# field removed.} other {# fields removed.}}",
+			"userEdit": "user edit",
 			"before": "Before",
 			"after": "After",
 			"fields": "{count, plural, one {# field} other {# fields}}",
@@ -103,6 +109,35 @@
 			"dismiss": "Dismiss",
 			"cleanAll": "Clean all ({count})",
 			"downloadAll": "Download all (ZIP)"
+		},
+		"editor": {
+			"edit": "Edit",
+			"saveEdits": "Save edits",
+			"cancel": "Cancel",
+			"editMode": "Edit metadata",
+			"optionalHint": "Leave a field empty to omit it from the edited copy.",
+			"saving": "Saving edits…",
+			"invalidValue": "This value is not valid.",
+			"unsupported": "Editing is not supported for this format.",
+			"gpsHint": "Use decimal coordinates: lat,lon",
+			"dateHint": "Use ISO 8601 or EXIF format",
+			"fieldLabels": {
+				"author": {
+					"name": "Author",
+					"copyright": "Copyright"
+				},
+				"description": "Description",
+				"timestamp": {
+					"original": "Original date/time",
+					"modified": "Modification date/time"
+				},
+				"gps": {
+					"position": "GPS position"
+				},
+				"title": "Title",
+				"subject": "Subject",
+				"keywords": "Keywords"
+			}
 		},
 		"field": {
 			"title": "Inspection field",

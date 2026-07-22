@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { CoreError, clean, inspect } from "@maralys/core";
+import { CoreError, clean, edit, inspect } from "@maralys/core";
 import { zipSync } from "fflate";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 
@@ -48,6 +48,22 @@ context.addEventListener(
 						receipt: result.receipt,
 					} satisfies WorkerResponse,
 					{ transfer: [result.bytes.buffer] },
+				);
+				return;
+			}
+
+			if (request.kind === "edit") {
+				const bytes = new Uint8Array(await request.file.arrayBuffer());
+				const result = await edit(bytes, request.fields, request.options);
+				const editedBytes = result.bytes.slice().buffer;
+				context.postMessage(
+					{
+						kind: "edited",
+						id: request.id,
+						bytes: editedBytes,
+						receipt: result.receipt,
+					} satisfies WorkerResponse,
+					{ transfer: [editedBytes] },
 				);
 				return;
 			}

@@ -3,7 +3,10 @@
 import type {
 	Category,
 	CleanReceipt,
+	EditableKey,
 	Entry,
+	FieldEdit,
+	Format,
 	MetadataReport,
 	Severity,
 } from "@maralys/core";
@@ -36,9 +39,14 @@ type FileStatus =
 	| "queued"
 	| "reading"
 	| "inspected"
+	| "editing"
+	| "saving"
+	| "edited"
 	| "cleaning"
 	| "cleaned"
 	| "error";
+
+type FieldErrors = Partial<Record<EditableKey, string>>;
 
 type FileItem = {
 	id: string;
@@ -46,7 +54,8 @@ type FileItem = {
 	status: FileStatus;
 	report?: MetadataReport;
 	receipt?: CleanReceipt;
-	cleanedBytes?: Uint8Array;
+	outputBytes?: Uint8Array;
+	fieldErrors?: FieldErrors;
 	error?: { code: string; message: string };
 	expanded: boolean;
 };
@@ -63,6 +72,47 @@ function cleanedName(name: string): string {
 	const dot = name.lastIndexOf(".");
 	if (dot <= 0) return `${name}.cleaned`;
 	return `${name.slice(0, dot)}.cleaned${name.slice(dot)}`;
+}
+
+const EDITABLE_FIELDS: Record<"image" | "document", EditableKey[]> = {
+	image: [
+		"author.name",
+		"author.copyright",
+		"description",
+		"timestamp.original",
+		"timestamp.modified",
+		"gps.position",
+	],
+	document: [
+		"author.name",
+		"title",
+		"subject",
+		"keywords",
+		"description",
+		"timestamp.original",
+		"timestamp.modified",
+	],
+};
+
+function editableFields(format: Format): EditableKey[] {
+	return format === "jpeg" || format === "png" || format === "webp"
+		? EDITABLE_FIELDS.image
+		: EDITABLE_FIELDS.document;
+}
+
+const ALL_EDITABLE_KEYS: EditableKey[] = [
+	...new Set([...EDITABLE_FIELDS.image, ...EDITABLE_FIELDS.document]),
+];
+
+function fieldValue(report: MetadataReport, key: EditableKey): string {
+	const entry = report.entries.find((candidate) => candidate.key === key);
+	if (!entry) return "";
+	if (key === "gps.position" && entry.risk?.params) {
+		const latitude = entry.risk.params.latitude;
+		const longitude = entry.risk.params.longitude;
+		if (latitude && longitude) return `${latitude}, ${longitude}`;
+	}
+	return entry.value;
 }
 
 const ERROR_CODES = new Set([
@@ -362,6 +412,7 @@ function DiffEntry({
 		entry.category === "privacy"
 			? (entry.risk?.severity ?? "neutral")
 			: "neutral";
+	const retainReason = "retainReason" in entry ? entry.retainReason : undefined;
 	return (
 		<li
 			className={`flex items-center gap-2 rounded-small border px-2.5 py-2 text-xs ${
@@ -371,7 +422,15 @@ function DiffEntry({
 			}`}
 		>
 			<SeverityDot severity={severity} />
-			<span className="min-w-0 truncate">{entryLabel(t, entry)}</span>
+			<span className="min-w-0 flex-1 truncate">
+				{entryLabel(t, entry)}
+				{retainReason === "user-edit" ? `: ${entry.value}` : ""}
+			</span>
+			{retainReason === "user-edit" ? (
+				<span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em]">
+					{t("receipt.userEdit")}
+				</span>
+			) : null}
 		</li>
 	);
 }
@@ -379,11 +438,16 @@ function DiffEntry({
 function ReceiptView({
 	receipt,
 	report,
+	mode = "clean",
 }: {
 	receipt: CleanReceipt;
 	report: MetadataReport;
+	mode?: "clean" | "edit";
 }) {
 	const t = useTranslations("Workspace");
+	const writtenCount = receipt.retained.filter(
+		(entry) => entry.retainReason === "user-edit",
+	).length;
 	return (
 		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
 			<div
@@ -404,10 +468,21 @@ function ReceiptView({
 					<p
 						className={`text-sm font-medium ${receipt.verified ? "text-success" : "text-warning"}`}
 					>
-						{receipt.verified ? t("receipt.verified") : t("receipt.unverified")}
+						{receipt.verified
+							? t(
+									mode === "edit"
+										? "receipt.editedVerified"
+										: "receipt.verified",
+								)
+							: t("receipt.unverified")}
 					</p>
 					<p className="mt-1 text-xs leading-5 text-muted">
-						{t("receipt.summary", { count: receipt.removed.length })}
+						{mode === "edit"
+							? t("receipt.editSummary", {
+									written: writtenCount,
+									removed: receipt.removed.length,
+								})
+							: t("receipt.summary", { count: receipt.removed.length })}
 					</p>
 				</div>
 			</div>
@@ -473,16 +548,133 @@ function ReceiptView({
 	);
 }
 
+function EditPanel({
+	item,
+	onSave,
+	onCancel,
+}: {
+	item: FileItem & { report: MetadataReport };
+	onSave: (fields: FieldEdit[]) => void;
+	onCancel: () => void;
+}) {
+	const t = useTranslations("Workspace");
+	const fields = editableFields(item.report.format);
+	const [values, setValues] = useState<Record<EditableKey, string>>(
+		() =>
+			Object.fromEntries(
+				ALL_EDITABLE_KEYS.map((key) => [key, fieldValue(item.report, key)]),
+			) as Record<EditableKey, string>,
+	);
+	const isSaving = item.status === "saving";
+
+	return (
+		<form
+			className="border-line border-t bg-surface-2/40 px-4 pb-5 pt-4 sm:px-5"
+			data-edit-panel="true"
+			onSubmit={(event) => {
+				event.preventDefault();
+				onSave(
+					fields.flatMap((key) => {
+						const value = values[key].trim();
+						return value ? [{ key, value }] : [];
+					}),
+				);
+			}}
+		>
+			<div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
+						{t("editor.editMode")}
+					</p>
+					<p className="mt-1 text-xs leading-5 text-muted">
+						{t("editor.optionalHint")}
+					</p>
+				</div>
+			</div>
+			<div className="grid gap-4 sm:grid-cols-2">
+				{fields.map((key) => {
+					const error = item.fieldErrors?.[key];
+					const hint =
+						key === "gps.position"
+							? t("editor.gpsHint")
+							: key.startsWith("timestamp.")
+								? t("editor.dateHint")
+								: null;
+					return (
+						<label className="block" key={key}>
+							<span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+								{t(`editor.fieldLabels.${key}`)}
+							</span>
+							<input
+								className={`mt-2 w-full rounded-control border bg-bg px-3 py-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent focus:ring-3 focus:ring-accent/20 ${error ? "border-danger" : "border-line-strong"}`}
+								type="text"
+								value={values[key]}
+								disabled={isSaving}
+								aria-invalid={Boolean(error)}
+								onChange={(event) =>
+									setValues((current) => ({
+										...current,
+										[key]: event.target.value,
+									}))
+								}
+							/>
+							{error ? (
+								<p
+									className="mt-1.5 text-xs leading-5 text-danger"
+									role="alert"
+								>
+									{error}
+								</p>
+							) : hint ? (
+								<p className="mt-1.5 text-xs leading-5 text-muted">{hint}</p>
+							) : null}
+						</label>
+					);
+				})}
+			</div>
+			<div className="mt-5 flex flex-wrap items-center gap-2">
+				<button
+					className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover disabled:cursor-wait disabled:opacity-70"
+					type="submit"
+					disabled={isSaving}
+				>
+					{isSaving ? (
+						<LoaderCircle
+							className="size-3.5 animate-spin motion-reduce:animate-none"
+							aria-hidden="true"
+						/>
+					) : null}
+					{t(isSaving ? "editor.saving" : "editor.saveEdits")}
+				</button>
+				<button
+					className="rounded-control border border-line-strong bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:bg-surface-hover disabled:opacity-50"
+					type="button"
+					disabled={isSaving}
+					onClick={onCancel}
+				>
+					{t("editor.cancel")}
+				</button>
+			</div>
+		</form>
+	);
+}
+
 function FileCard({
 	item,
 	onToggle,
 	onClean,
+	onEdit,
+	onSaveEdit,
+	onCancelEdit,
 	onRemove,
 	onDownload,
 }: {
 	item: FileItem;
 	onToggle: () => void;
 	onClean: () => void;
+	onEdit: () => void;
+	onSaveEdit: (fields: FieldEdit[]) => void;
+	onCancelEdit: () => void;
 	onRemove: () => void;
 	onDownload: () => void;
 }) {
@@ -490,7 +682,8 @@ function FileCard({
 	const isWorking =
 		item.status === "queued" ||
 		item.status === "reading" ||
-		item.status === "cleaning";
+		item.status === "cleaning" ||
+		item.status === "saving";
 	return (
 		<article
 			className="overflow-hidden rounded-card border border-line-strong bg-surface"
@@ -546,15 +739,25 @@ function FileCard({
 				</div>
 				<div className="flex shrink-0 items-center gap-2">
 					{item.report && item.status === "inspected" ? (
-						<button
-							className="rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover"
-							type="button"
-							onClick={onClean}
-						>
-							{t("buttons.clean")}
-						</button>
+						<>
+							<button
+								className="rounded-control border border-line-strong bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:bg-surface-hover"
+								type="button"
+								onClick={onEdit}
+							>
+								{t("editor.edit")}
+							</button>
+							<button
+								className="rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover"
+								type="button"
+								onClick={onClean}
+							>
+								{t("buttons.clean")}
+							</button>
+						</>
 					) : null}
-					{item.status === "cleaned" && item.cleanedBytes ? (
+					{(item.status === "cleaned" || item.status === "edited") &&
+					item.outputBytes ? (
 						<button
 							className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover"
 							type="button"
@@ -597,14 +800,28 @@ function FileCard({
 						className="mt-0.5 size-3.5 shrink-0"
 						aria-hidden="true"
 					/>
-					{friendlyError(t, item.error.code)}
+					{item.error.code === "EDIT_UNSUPPORTED"
+						? t("editor.unsupported")
+						: friendlyError(t, item.error.code)}
 				</div>
 			) : null}
 			{item.expanded && item.report ? (
 				<ReportView report={item.report} />
 			) : null}
+			{(item.status === "editing" || item.status === "saving") &&
+			item.report ? (
+				<EditPanel
+					item={item as FileItem & { report: MetadataReport }}
+					onSave={(fields) => onSaveEdit(fields)}
+					onCancel={onCancelEdit}
+				/>
+			) : null}
 			{item.receipt && item.report ? (
-				<ReceiptView receipt={item.receipt} report={item.report} />
+				<ReceiptView
+					receipt={item.receipt}
+					report={item.report}
+					mode={item.status === "edited" ? "edit" : "clean"}
+				/>
 			) : null}
 		</article>
 	);
@@ -722,7 +939,7 @@ export function MetadataWorkspace() {
 				.then((result) =>
 					updateItem(id, {
 						status: "cleaned",
-						cleanedBytes: result.bytes,
+						outputBytes: result.bytes,
 						receipt: result.receipt,
 						expanded: true,
 					}),
@@ -739,6 +956,94 @@ export function MetadataWorkspace() {
 							error: {
 								code: "PROCESSING_ERROR",
 								message: t("errors.clean"),
+							},
+						});
+				});
+		},
+		[items, pool, t, updateItem],
+	);
+
+	const startEdit = useCallback(
+		(id: string) => {
+			const item = items.find((candidate) => candidate.id === id);
+			if (!item?.report || item.status !== "inspected") return;
+			updateItem(id, {
+				status: "editing",
+				expanded: true,
+				fieldErrors: undefined,
+				error: undefined,
+			});
+		},
+		[items, updateItem],
+	);
+
+	const cancelEdit = useCallback(
+		(id: string) => {
+			const item = items.find((candidate) => candidate.id === id);
+			if (item?.status === "editing")
+				updateItem(id, { status: "inspected", fieldErrors: undefined });
+		},
+		[items, updateItem],
+	);
+
+	const saveEdit = useCallback(
+		(id: string, fields: FieldEdit[]) => {
+			const item = items.find((candidate) => candidate.id === id);
+			if (!item?.report || item.status !== "editing") return;
+			const report = item.report;
+			updateItem(id, {
+				status: "saving",
+				fieldErrors: undefined,
+				error: undefined,
+			});
+			pool
+				.edit(item.file, fields)
+				.then((result) =>
+					updateItem(id, {
+						status: "edited",
+						outputBytes: result.bytes,
+						receipt: result.receipt,
+						expanded: true,
+					}),
+				)
+				.catch((error: unknown) => {
+					if (
+						error instanceof WorkerTaskError &&
+						error.code === "INVALID_EDIT_VALUE"
+					) {
+						const key = ALL_EDITABLE_KEYS.find((candidate) =>
+							error.message.includes(candidate),
+						);
+						updateItem(id, {
+							status: "editing",
+							fieldErrors: key
+								? { [key]: error.message }
+								: Object.fromEntries(
+										editableFields(report.format).map((candidate) => [
+											candidate,
+											t("editor.invalidValue"),
+										]),
+									),
+						});
+						return;
+					}
+					if (error instanceof WorkerTaskError)
+						updateItem(id, {
+							status: "editing",
+							error: {
+								code: error.code,
+								message:
+									error.code === "EDIT_UNSUPPORTED"
+										? t("editor.unsupported")
+										: error.message,
+							},
+						});
+					else
+						updateItem(id, {
+							status: "editing",
+							error: {
+								code: "PROCESSING_ERROR",
+								message: t("errors.PROCESSING_ERROR"),
 							},
 						});
 				});
@@ -767,9 +1072,9 @@ export function MetadataWorkspace() {
 
 	const downloadOne = useCallback(
 		(item: FileItem) => {
-			if (item.cleanedBytes)
+			if (item.outputBytes)
 				downloadBytes(
-					item.cleanedBytes,
+					item.outputBytes,
 					cleanedName(item.file.name),
 					item.file.type || "application/octet-stream",
 				);
@@ -779,15 +1084,15 @@ export function MetadataWorkspace() {
 
 	const downloadAll = useCallback(async () => {
 		const cleaned = items.filter(
-			(item): item is FileItem & { cleanedBytes: Uint8Array } =>
-				Boolean(item.cleanedBytes),
+			(item): item is FileItem & { outputBytes: Uint8Array } =>
+				Boolean(item.outputBytes),
 		);
 		if (cleaned.length < 2) return;
 		try {
 			const bytes = await pool.zip(
 				cleaned.map((item) => ({
 					name: cleanedName(item.file.name),
-					bytes: item.cleanedBytes,
+					bytes: item.outputBytes,
 				})),
 			);
 			downloadBytes(bytes, "maralys-cleaned.zip", "application/zip");
@@ -803,7 +1108,7 @@ export function MetadataWorkspace() {
 	};
 
 	const cleanedCount = items.filter(
-		(item) => item.status === "cleaned" && item.cleanedBytes,
+		(item) => item.status === "cleaned" && item.outputBytes,
 	).length;
 	const inspectedCount = items.filter(
 		(item) => item.status === "inspected",
@@ -918,6 +1223,9 @@ export function MetadataWorkspace() {
 							key={item.id}
 							onToggle={() => updateItem(item.id, { expanded: !item.expanded })}
 							onClean={() => cleanFile(item.id)}
+							onEdit={() => startEdit(item.id)}
+							onSaveEdit={(fields) => saveEdit(item.id, fields)}
+							onCancelEdit={() => cancelEdit(item.id)}
 							onRemove={() => removeFile(item.id)}
 							onDownload={() => downloadOne(item)}
 						/>
