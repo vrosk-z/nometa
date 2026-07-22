@@ -56,6 +56,14 @@ export type RiskSummary = z.infer<typeof RiskSummarySchema>;
 export const FormatSchema = z.enum(["jpeg", "png", "webp", "pdf", "docx"]);
 export type Format = z.infer<typeof FormatSchema>;
 
+export const RawTagSchema = z.object({
+	group: z.string(),
+	key: z.string(),
+	label: z.string(),
+	value: z.string(),
+});
+export type RawTag = z.infer<typeof RawTagSchema>;
+
 export const MetadataReportSchema = z.object({
 	schemaVersion: z.literal(SCHEMA_VERSION),
 	policyVersion: z.literal(POLICY_VERSION),
@@ -63,6 +71,8 @@ export const MetadataReportSchema = z.object({
 	byteLength: z.number().int().nonnegative(),
 	entries: z.array(EntrySchema),
 	riskSummary: RiskSummarySchema,
+	/** All tags from all ExifReader groups, including structural fields. */
+	allTags: z.array(RawTagSchema).optional(),
 });
 export type MetadataReport = z.infer<typeof MetadataReportSchema>;
 

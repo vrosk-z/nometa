@@ -1,6 +1,7 @@
 import type {
 	Entry,
 	Format,
+	RawTag,
 	ResolvedCleanOptions,
 	RetainedEntry,
 } from "./report";
@@ -28,6 +29,8 @@ export interface FieldEdit {
 
 export interface InspectResult {
 	entries: Entry[];
+	/** All tags from all ExifReader groups, including structural fields. */
+	allTags?: RawTag[];
 }
 
 export interface StripResult {
