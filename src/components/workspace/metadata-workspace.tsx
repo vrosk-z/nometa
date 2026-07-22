@@ -616,11 +616,15 @@ function EditPanel({
 }) {
 	const t = useTranslations("Workspace");
 	const fields = editableFields(item.report.format);
+	// Privacy-safe default: fields start empty so a plain save can never
+	// re-embed the original data. The original is only shown as a
+	// placeholder/hint, and only written back if the user re-enters it.
 	const [values, setValues] = useState<Record<EditableKey, string>>(
 		() =>
-			Object.fromEntries(
-				ALL_EDITABLE_KEYS.map((key) => [key, fieldValue(item.report, key)]),
-			) as Record<EditableKey, string>,
+			Object.fromEntries(ALL_EDITABLE_KEYS.map((key) => [key, ""])) as Record<
+				EditableKey,
+				string
+			>,
 	);
 	const isSaving = item.status === "saving";
 
@@ -651,21 +655,46 @@ function EditPanel({
 			<div className="grid gap-4 sm:grid-cols-2">
 				{fields.map((key) => {
 					const error = item.fieldErrors?.[key];
-					const hint =
+					const original = fieldValue(item.report, key);
+					const formatHint =
 						key === "gps.position"
 							? t("editor.gpsHint")
 							: key.startsWith("timestamp.")
 								? t("editor.dateHint")
 								: null;
+					const inputId = `edit-${item.id}-${key}`;
 					return (
-						<label className="block" key={key}>
-							<span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
-								{t(`editor.fieldLabels.${key}`)}
-							</span>
+						<div className="block" key={key}>
+							<div className="flex items-center justify-between gap-2">
+								<label
+									className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
+									htmlFor={inputId}
+								>
+									{t(`editor.fieldLabels.${key}`)}
+								</label>
+								{original ? (
+									<button
+										className="rounded-small border border-line-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] text-muted hover:bg-surface-hover hover:text-text"
+										type="button"
+										disabled={isSaving}
+										aria-label={t("editor.keepOriginal")}
+										onClick={() =>
+											setValues((current) => ({
+												...current,
+												[key]: original,
+											}))
+										}
+									>
+										{t("editor.keep")}
+									</button>
+								) : null}
+							</div>
 							<input
+								id={inputId}
 								className={`mt-2 w-full rounded-control border bg-bg px-3 py-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent focus:ring-3 focus:ring-accent/20 ${error ? "border-danger" : "border-line-strong"}`}
 								type="text"
 								value={values[key]}
+								placeholder={original || undefined}
 								disabled={isSaving}
 								aria-invalid={Boolean(error)}
 								onChange={(event) =>
@@ -675,17 +704,21 @@ function EditPanel({
 									}))
 								}
 							/>
-							{error ? (
-								<p
-									className="mt-1.5 text-xs leading-5 text-danger"
-									role="alert"
-								>
-									{error}
-								</p>
-							) : hint ? (
-								<p className="mt-1.5 text-xs leading-5 text-muted">{hint}</p>
-							) : null}
-						</label>
+							<div className="mt-1.5 space-y-1">
+								{original ? (
+									<p className="text-xs leading-5 text-muted">
+										{t("editor.originalHint", { value: original })}
+									</p>
+								) : null}
+								{error ? (
+									<p className="text-xs leading-5 text-danger" role="alert">
+										{error}
+									</p>
+								) : formatHint ? (
+									<p className="text-xs leading-5 text-muted">{formatHint}</p>
+								) : null}
+							</div>
+						</div>
 					);
 				})}
 			</div>
@@ -992,7 +1025,7 @@ export function MetadataWorkspace() {
 			if (!item?.report || item.status !== "inspected") return;
 			updateItem(id, { status: "cleaning" });
 			pool
-				.clean(item.file)
+				.clean(item.file, id)
 				.then((result) =>
 					updateItem(id, {
 						status: "cleaned",
@@ -1054,7 +1087,7 @@ export function MetadataWorkspace() {
 				error: undefined,
 			});
 			pool
-				.edit(item.file, fields)
+				.edit(item.file, fields, id)
 				.then((result) =>
 					updateItem(id, {
 						status: "edited",

@@ -20,10 +20,19 @@ function subscribeToTheme(onStoreChange: () => void): () => void {
 		attributes: true,
 		attributeFilter: ["data-theme"],
 	});
-	media.addEventListener("change", onStoreChange);
+	const handleMediaChange = (event: MediaQueryListEvent) => {
+		// Keep the theme-init script's storage key/semantics: no valid
+		// "theme" override means the OS preference should drive the UI live.
+		const stored = localStorage.getItem("theme");
+		if (stored !== "dark" && stored !== "light") {
+			document.documentElement.dataset.theme = event.matches ? "dark" : "light";
+		}
+		onStoreChange();
+	};
+	media.addEventListener("change", handleMediaChange);
 	return () => {
 		observer.disconnect();
-		media.removeEventListener("change", onStoreChange);
+		media.removeEventListener("change", handleMediaChange);
 	};
 }
 

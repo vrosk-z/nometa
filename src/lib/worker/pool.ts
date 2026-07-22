@@ -69,12 +69,13 @@ export class WorkerPool {
 
 	clean(
 		file: File,
+		ownerId: string,
 		options?: CleanOptions,
 	): Promise<{ bytes: Uint8Array; receipt: CleanReceipt }> {
 		return this.enqueue(
 			{ kind: "clean", id: this.nextId(), file, options },
 			file.size,
-			"clean",
+			ownerId,
 		).then((response) => {
 			if (response.kind !== "cleaned") {
 				throw new WorkerTaskError(
@@ -89,12 +90,13 @@ export class WorkerPool {
 	edit(
 		file: File,
 		fields: FieldEdit[],
+		ownerId: string,
 		options?: CleanOptions,
 	): Promise<{ bytes: Uint8Array; receipt: CleanReceipt }> {
 		return this.enqueue(
 			{ kind: "edit", id: this.nextId(), file, fields, options },
 			file.size,
-			"edit",
+			ownerId,
 		).then((response) => {
 			if (response.kind !== "edited") {
 				throw new WorkerTaskError(
@@ -126,14 +128,42 @@ export class WorkerPool {
 	}
 
 	remove(ownerId: string): boolean {
-		const index = this.queue.findIndex((task) => task.ownerId === ownerId);
-		if (index < 0) {
-			return false;
+		let removed = false;
+
+		const queueIndex = this.queue.findIndex((task) => task.ownerId === ownerId);
+		if (queueIndex >= 0) {
+			const [task] = this.queue.splice(queueIndex, 1);
+			this.reservedBytes -= task.bytes;
+			task.reject(
+				new WorkerTaskError("CANCELLED", "Processing was cancelled."),
+			);
+			removed = true;
 		}
-		const [task] = this.queue.splice(index, 1);
-		this.reservedBytes -= task.bytes;
-		task.reject(new WorkerTaskError("CANCELLED", "Processing was cancelled."));
-		return true;
+
+		// A file can already be dispatched to a worker (not just queued); that
+		// in-flight work must be cancelled too, or the slot stays occupied.
+		const slotIndex = this.slots.findIndex(
+			(slot) => slot.current?.ownerId === ownerId,
+		);
+		if (slotIndex >= 0) {
+			const slot = this.slots[slotIndex];
+			const task = slot.current;
+			slot.worker.terminate();
+			this.slots.splice(slotIndex, 1);
+			if (task) {
+				this.reservedBytes -= task.bytes;
+				task.reject(
+					new WorkerTaskError("CANCELLED", "Processing was cancelled."),
+				);
+			}
+			removed = true;
+		}
+
+		if (removed) {
+			this.ensureWorkers();
+			this.pump();
+		}
+		return removed;
 	}
 
 	terminate(): void {
