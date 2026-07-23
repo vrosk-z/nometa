@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DOMParser, type Document as XmlDocument } from "@xmldom/xmldom";
 import { strFromU8, unzipSync } from "fflate";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { CoreError, clean, edit, inspect } from "../src/index.js";
 import { bufferContains, buildJpeg } from "./helpers/jpeg.js";
 
@@ -98,6 +98,19 @@ const EDITED_TITLE = "Edited Title";
 const EDIT_GPS = "55.7558,37.6173";
 const EDIT_LAT = 55.7558;
 const EDIT_LON = 37.6173;
+const EDITED_COPYRIGHT = "Edited Copyright";
+const EDITED_DESCRIPTION = "Edited Description";
+const EDIT_DATE_ORIGINAL = "2021:05:06 07:08:09";
+const EDIT_DATE_MODIFIED = "2022:03:04 05:06:07";
+// toW3cdtf/parseEditDate both interpret the EXIF form above as this UTC instant;
+// PDF dates round-trip via Date#toISOString (ms kept), DOCX via the same minus
+// the milliseconds (see toW3cdtf in src/docx/write.ts).
+const PDF_DATE_ORIGINAL_ISO = "2021-05-06T07:08:09.000Z";
+const PDF_DATE_MODIFIED_ISO = "2022-03-04T05:06:07.000Z";
+const DOCX_DATE_ORIGINAL_ISO = "2021-05-06T07:08:09Z";
+const DOCX_DATE_MODIFIED_ISO = "2022-03-04T05:06:07Z";
+const EDITED_SUBJECT = "Edited Subject";
+const EDIT_KEYWORDS_INPUT = "alpha, beta, gamma";
 
 // --- Image formats ----------------------------------------------------------
 
@@ -199,6 +212,52 @@ describe("edit — images", () => {
 					}
 				}
 			});
+
+			it("writes the remaining image-editable keys (copyright/description/dates)", async () => {
+				const src = c.load();
+				const { bytes, receipt } = await edit(src, [
+					{ key: "author.copyright", value: EDITED_COPYRIGHT },
+					{ key: "description", value: EDITED_DESCRIPTION },
+					{ key: "timestamp.original", value: EDIT_DATE_ORIGINAL },
+					{ key: "timestamp.modified", value: EDIT_DATE_MODIFIED },
+				]);
+				expect(receipt.verified).toBe(true);
+
+				const report = await inspect(bytes);
+				const byKey = new Map(report.entries.map((e) => [e.key, e]));
+				expect(byKey.get("author.copyright")?.value).toBe(EDITED_COPYRIGHT);
+				expect(byKey.get("description")?.value).toBe(EDITED_DESCRIPTION);
+				expect(byKey.get("timestamp.original")?.value).toBe(EDIT_DATE_ORIGINAL);
+				expect(byKey.get("timestamp.modified")?.value).toBe(EDIT_DATE_MODIFIED);
+
+				const editedKeys = receipt.retained
+					.filter((e) => e.retainReason === "user-edit")
+					.map((e) => e.key)
+					.sort();
+				expect(editedKeys).toEqual(
+					[
+						"author.copyright",
+						"description",
+						"timestamp.modified",
+						"timestamp.original",
+					].sort(),
+				);
+			});
+
+			it.skipIf(!HAS_EXIFTOOL)(
+				"exiftool oracle sees copyright/description/dates",
+				async () => {
+					const { bytes } = await edit(c.load(), [
+						{ key: "author.copyright", value: EDITED_COPYRIGHT },
+						{ key: "description", value: EDITED_DESCRIPTION },
+						{ key: "timestamp.original", value: EDIT_DATE_ORIGINAL },
+						{ key: "timestamp.modified", value: EDIT_DATE_MODIFIED },
+					]);
+					const meta = exiftoolJson(bytes, c.ext);
+					expect(findTag(meta, "Copyright")).toBe(EDITED_COPYRIGHT);
+					expect(findTag(meta, "ImageDescription")).toBe(EDITED_DESCRIPTION);
+				},
+			);
 		});
 	}
 
@@ -220,6 +279,49 @@ describe("edit — images", () => {
 		// The old sentinel author is gone; the edited one is present.
 		expect(bufferContains(bytes, "SENTINEL_ARTIST")).toBe(false);
 		expect(bufferContains(bytes, EDITED_AUTHOR)).toBe(true);
+	});
+});
+
+describe("edit — leak detection", () => {
+	it("catches a real leak: writer's claim diverges from the re-inspected value", async () => {
+		// A NUL byte inside the Artist value survives the ASCII EXIF write, but
+		// ExifReader's tagText() splits on it and re-joins with ", " when reading
+		// it back — so the writer's claimed retained value (the two halves
+		// joined across a NUL byte) no longer matches what verify() actually
+		// reads ("abc, def"). This is a genuine divergence, not a synthetic
+		// stub, and proves isWrittenValue() itself rejects an unmatched leftover.
+		const withNul = `abc${String.fromCharCode(0)}def`;
+		const { receipt } = await edit(buildJpeg({}), [
+			{ key: "author.name", value: withNul },
+		]);
+		expect(receipt.verified).toBe(false);
+		expect(receipt.warnings).toContain("VERIFY_LEFTOVER:author.name");
+	});
+
+	it("does not flag a GPS value comfortably inside the round-trip tolerance", async () => {
+		// gpsRationals() quantizes seconds at 1/10000 arcsecond (~1.4e-8 degree
+		// error), about 7000x tighter than the verifier's 1e-4 degree tolerance,
+		// so any legitimate value round-trips well inside it.
+		const { receipt } = await edit(buildJpeg({}), [
+			{ key: "gps.position", value: "12.345678,98.765432" },
+		]);
+		expect(receipt.verified).toBe(true);
+		expect(receipt.warnings.some((w) => w.startsWith("VERIFY_LEFTOVER"))).toBe(
+			false,
+		);
+	});
+
+	it.skip("GPS just-outside-tolerance leak (SKIPPED: unreachable via the public API — see comment)", () => {
+		// gpsRationals()'s seconds are quantized at 1/10000 arcsecond, bounding
+		// round-trip error to ~1.4e-8 degrees regardless of the input value
+		// (degrees/minutes are exact via Math.floor; only the seconds rounding
+		// step contributes error). That is ~7000x tighter than the verifier's
+		// 1e-4 degree GPS_TOLERANCE, so no legitimate gps.position value can
+		// organically land just outside it. Exercising this boundary directly
+		// would require duplicating the private isWrittenValue/GPS_TOLERANCE/
+		// parseGpsDisplay logic (packages/core/src/index.ts) in the test, which
+		// would validate the test's own copy of the logic, not the production
+		// code path. Skipped rather than faked; see the final report.
 	});
 });
 
@@ -294,6 +396,54 @@ describe("edit — pdf", () => {
 			}
 		}
 	});
+
+	it("writes the remaining Info-dictionary keys (subject/keywords/dates)", async () => {
+		const src = fixture("pdf/info-only.pdf");
+		const { bytes, receipt } = await edit(src, [
+			{ key: "subject", value: EDITED_SUBJECT },
+			{ key: "keywords", value: EDIT_KEYWORDS_INPUT },
+			{ key: "timestamp.original", value: EDIT_DATE_ORIGINAL },
+			{ key: "timestamp.modified", value: EDIT_DATE_MODIFIED },
+		]);
+		expect(receipt.verified).toBe(true);
+
+		const report = await inspect(bytes);
+		const byKey = new Map(report.entries.map((e) => [e.key, e]));
+		expect(byKey.get("subject")?.value).toBe(EDITED_SUBJECT);
+		// pdf-lib's setKeywords/getKeywords join the split list with a space.
+		expect(byKey.get("keywords")?.value).toBe("alpha beta gamma");
+		expect(byKey.get("timestamp.creation")?.value).toBe(PDF_DATE_ORIGINAL_ISO);
+		expect(byKey.get("timestamp.modification")?.value).toBe(
+			PDF_DATE_MODIFIED_ISO,
+		);
+
+		const editedKeys = receipt.retained
+			.filter((e) => e.retainReason === "user-edit")
+			.map((e) => e.key)
+			.sort();
+		expect(editedKeys).toEqual(
+			[
+				"keywords",
+				"subject",
+				"timestamp.creation",
+				"timestamp.modification",
+			].sort(),
+		);
+	});
+
+	it.skipIf(!HAS_EXIFTOOL)(
+		"exiftool oracle sees Subject and Keywords",
+		async () => {
+			const { bytes } = await edit(fixture("pdf/info-only.pdf"), [
+				{ key: "subject", value: EDITED_SUBJECT },
+				{ key: "keywords", value: EDIT_KEYWORDS_INPUT },
+			]);
+			const meta = exiftoolJson(bytes, "pdf");
+			expect(findTag(meta, "Subject")).toBe(EDITED_SUBJECT);
+			// exiftool -json renders PDF's space-separated Keywords as a list.
+			expect(findTag(meta, "Keywords")).toEqual(["alpha", "beta", "gamma"]);
+		},
+	);
 });
 
 // --- DOCX --------------------------------------------------------------------
@@ -364,20 +514,37 @@ describe("edit — docx", () => {
 			}
 		}
 	});
-});
 
-// --- Unsupported format ------------------------------------------------------
+	it("writes the remaining core-properties keys (subject/keywords/description/dates)", async () => {
+		const src = fixture("docx/core-props.docx");
+		const { bytes, receipt } = await edit(src, [
+			{ key: "subject", value: EDITED_SUBJECT },
+			{ key: "keywords", value: EDIT_KEYWORDS_INPUT },
+			{ key: "description", value: EDITED_DESCRIPTION },
+			{ key: "timestamp.original", value: EDIT_DATE_ORIGINAL },
+			{ key: "timestamp.modified", value: EDIT_DATE_MODIFIED },
+		]);
+		expect(receipt.verified).toBe(true);
 
-describe("edit — unsupported", () => {
-	afterEach(() => {
-		/* no shared state; present for symmetry with other suites */
-	});
+		const report = await inspect(bytes);
+		const byKey = new Map(report.entries.map((e) => [e.key, e]));
+		expect(byKey.get("subject")?.value).toBe(EDITED_SUBJECT);
+		expect(byKey.get("keywords")?.value).toBe(EDIT_KEYWORDS_INPUT);
+		expect(byKey.get("description")?.value).toBe(EDITED_DESCRIPTION);
+		expect(byKey.get("created")?.value).toBe(DOCX_DATE_ORIGINAL_ISO);
+		expect(byKey.get("modified")?.value).toBe(DOCX_DATE_MODIFIED_ISO);
 
-	it("throws EDIT_UNSUPPORTED for a format without a writer", async () => {
-		// Every registered format currently has a writer, so this asserts the
-		// guard exists rather than exercising a concrete writerless module. A
-		// module stripped of `write` would surface here; documented as a design
-		// invariant. Skipped when all formats are writable.
-		expect(typeof edit).toBe("function");
+		// Independent oracle: the raw XML element text matches too.
+		const core = parsePart(bytes, "docProps/core.xml");
+		expect(firstText(core, DC, "subject")).toBe(EDITED_SUBJECT);
+		expect(firstText(core, DC, "description")).toBe(EDITED_DESCRIPTION);
+
+		const editedKeys = receipt.retained
+			.filter((e) => e.retainReason === "user-edit")
+			.map((e) => e.key)
+			.sort();
+		expect(editedKeys).toEqual(
+			["created", "description", "keywords", "modified", "subject"].sort(),
+		);
 	});
 });

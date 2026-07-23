@@ -1,8 +1,16 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CoreError, clean, inspect } from "../src/index.js";
+import { jpegModule } from "../src/jpeg/index.js";
 import { parseJpeg } from "../src/jpeg/segments.js";
 import { MetadataReportSchema } from "../src/report.js";
 import { bufferContains, buildJpeg } from "./helpers/jpeg.js";
+
+function fixture(rel: string): Uint8Array {
+	return new Uint8Array(
+		readFileSync(new URL(`./fixtures/${rel}`, import.meta.url)),
+	);
+}
 
 const SENTINEL_ARTIST = "SENTINEL_ARTIST";
 const SENTINEL_SOFTWARE = "SENTINEL_SOFTWARE";
@@ -225,6 +233,33 @@ describe("clean", () => {
 		expect(() => parseJpeg(bytes)).not.toThrow();
 		expect(bytes[0]).toBe(0xff);
 		expect(bytes[1]).toBe(0xd8);
+	});
+});
+
+describe("verify", () => {
+	it("passes on cleaned output and fails on the dirty original", async () => {
+		const jpeg = buildJpeg({
+			exif: {
+				make: "Canon",
+				artist: SENTINEL_ARTIST,
+				gps: { latDeg: [55, 45, 0], lonDeg: [49, 6, 0] },
+			},
+		});
+		const dirty = await jpegModule.verify(jpeg);
+		expect(dirty.verified).toBe(false);
+		expect(dirty.leftovers.length).toBeGreaterThan(0);
+
+		const { bytes } = await clean(jpeg);
+		const ok = await jpegModule.verify(bytes);
+		expect(ok.verified).toBe(true);
+		expect(ok.leftovers).toHaveLength(0);
+	});
+});
+
+describe("riskSummary counts", () => {
+	it("counts exact severities on a mixed-severity fixture", async () => {
+		const report = await inspect(fixture("jpeg/generated/everything.jpg"));
+		expect(report.riskSummary).toEqual({ high: 6, medium: 4, low: 6 });
 	});
 });
 

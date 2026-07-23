@@ -358,3 +358,17 @@ describe("pdf strip", () => {
 		await expect(pdfModule.inspect(result.bytes)).resolves.toBeDefined();
 	});
 });
+
+describe("pdf verify", () => {
+	it("passes on cleaned output and fails on the dirty original", async () => {
+		const dirty = fixture("everything.pdf");
+		const dirtyVerify = await pdfModule.verify(dirty);
+		expect(dirtyVerify.verified).toBe(false);
+		expect(dirtyVerify.leftovers.length).toBeGreaterThan(0);
+
+		const { bytes } = await pdfModule.strip(dirty, resolveOptions());
+		const ok = await pdfModule.verify(bytes);
+		expect(ok.verified).toBe(true);
+		expect(ok.leftovers).toHaveLength(0);
+	});
+});

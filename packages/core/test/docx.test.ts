@@ -6,7 +6,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { docxModule } from "../src/docx/index.js";
 import { CoreError } from "../src/errors.js";
-import type { ResolvedCleanOptions } from "../src/report.js";
+import { CleanOptionsSchema } from "../src/report.js";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures/docx");
 
@@ -14,12 +14,7 @@ function load(name: string): Uint8Array {
 	return new Uint8Array(readFileSync(join(FIXTURES, name)));
 }
 
-const DEFAULTS: ResolvedCleanOptions = {
-	removeC2pa: false,
-	keepTimestamps: false,
-	removeComments: false,
-	acceptTrackedChanges: false,
-};
+const DEFAULTS = CleanOptionsSchema.parse({});
 
 /** Re-unzip cleaned bytes and parse a part into a DOM document. */
 function parsePart(bytes: Uint8Array, part: string): XmlDocument {

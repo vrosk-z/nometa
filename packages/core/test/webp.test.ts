@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { CoreError } from "../src/errors.js";
+import { clean } from "../src/index.js";
 import {
 	CleanOptionsSchema,
 	type MetadataReport,
@@ -17,10 +18,11 @@ import { type Chunk, parseWebp } from "../src/webp/chunks.js";
 import { webpModule } from "../src/webp/index.js";
 
 /**
- * WebP module tests. The shared registry (src/registry.ts, owned elsewhere)
- * does not yet list webpModule, so these tests drive the module directly and
- * reproduce the tiny orchestration the top-level inspect()/clean() perform
- * (build a versioned report, run verify after strip). Fixtures are authored on
+ * WebP module tests. webpModule is registered in the shared registry
+ * (src/registry.ts) alongside jpeg/png/pdf/docx, but most tests here still
+ * drive the module directly (`inspectReport`/`cleanWebp` below reproduce the
+ * tiny orchestration the top-level inspect()/clean() perform) to keep
+ * per-fixture assertions close to the module surface. Fixtures are authored on
  * Arch with ImageMagick (base image + chunk structure) and ExifTool 13.55
  * (EXIF/XMP/ICC injection); see the report for the generation recipe. Every
  * fixture carries sentinel strings so the strip round-trip is byte-verifiable,
@@ -318,6 +320,20 @@ describe("webp inspect + strip per fixture", () => {
 	}
 });
 
+describe("webp verify", () => {
+	it("passes on cleaned output and fails on the dirty original, via the public API", async () => {
+		const dirty = readFixture("everything.webp");
+		const dirtyVerify = await webpModule.verify(dirty);
+		expect(dirtyVerify.verified).toBe(false);
+		expect(dirtyVerify.leftovers.length).toBeGreaterThan(0);
+
+		const { bytes } = await clean(dirty);
+		const ok = await webpModule.verify(bytes);
+		expect(ok.verified).toBe(true);
+		expect(ok.leftovers).toHaveLength(0);
+	});
+});
+
 describe("webp receipt", () => {
 	it("records dropped EXIF/XMP as removed and ICCP as retained/rendering", async () => {
 		const { receipt } = await cleanWebp(readFixture("extended-vp8x.webp"));
@@ -387,8 +403,22 @@ describe("webp malformed input", () => {
  * webpmux/dwebp are not installed on the host, so this exiftool oracle is the
  * sole external cross-check (noted in the report).
  */
-const EXIFTOOL = "/usr/bin/vendor_perl/exiftool";
-const HAS_EXIFTOOL = existsSync(EXIFTOOL);
+/** Resolve a CLI binary: known Arch locations first, then rely on PATH. */
+function resolveBinary(name: string, candidates: string[]): string {
+	for (const c of candidates) {
+		if (existsSync(c)) {
+			return c;
+		}
+	}
+	return name; // rely on PATH
+}
+
+const EXIFTOOL_CANDIDATES = [
+	"/usr/bin/vendor_perl/exiftool",
+	"/usr/bin/exiftool",
+];
+const EXIFTOOL = resolveBinary("exiftool", EXIFTOOL_CANDIDATES);
+const HAS_EXIFTOOL = EXIFTOOL_CANDIDATES.some((c) => existsSync(c));
 
 const ALLOWED_GROUPS = new Set([
 	"File",

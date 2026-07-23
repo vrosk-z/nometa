@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -252,8 +252,24 @@ describe("verify", () => {
  * PNG fields on the CLEANED bytes. Anything privacy-bearing that survives is a
  * leak the internal verify might share a blind spot on.
  */
-describe("ExifTool oracle", () => {
-	const EXIFTOOL = "/usr/bin/vendor_perl/exiftool";
+/** Resolve a CLI binary: known Arch locations first, then rely on PATH. */
+function resolveBinary(name: string, candidates: string[]): string {
+	for (const c of candidates) {
+		if (existsSync(c)) {
+			return c;
+		}
+	}
+	return name; // rely on PATH
+}
+
+const EXIFTOOL_CANDIDATES = [
+	"/usr/bin/vendor_perl/exiftool",
+	"/usr/bin/exiftool",
+];
+const HAS_EXIFTOOL = EXIFTOOL_CANDIDATES.some((c) => existsSync(c));
+
+describe.skipIf(!HAS_EXIFTOOL)("ExifTool oracle", () => {
+	const EXIFTOOL = resolveBinary("exiftool", EXIFTOOL_CANDIDATES);
 	let tmpFile: string | undefined;
 
 	afterEach(() => {

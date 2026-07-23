@@ -176,9 +176,7 @@ const W15_NS =
 	'xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml"';
 
 function documentXml(bodyInner) {
-	return (
-		XML_DECL + `<w:document ${W_NS}><w:body>${bodyInner}</w:body></w:document>`
-	);
+	return `${XML_DECL}<w:document ${W_NS}><w:body>${bodyInner}</w:body></w:document>`;
 }
 
 const PLAIN_BODY = `<w:p><w:r><w:t>BODY_TEXT_SENTINEL</w:t></w:r></w:p>`;
@@ -431,7 +429,7 @@ write("everything.docx", {
 		{ id: "rId4", type: REL_TYPE.custom, target: "docProps/custom.xml" },
 	]),
 	"word/document.xml": documentXml(
-		TRACKED_BODY + COMMENT_BODY + `<w:p><w:r><w:drawing/></w:r></w:p>`,
+		`${TRACKED_BODY + COMMENT_BODY}<w:p><w:r><w:drawing/></w:r></w:p>`,
 	),
 	"word/_rels/document.xml.rels": relationships([
 		{ id: "rId10", type: REL_TYPE.header, target: "header1.xml" },
