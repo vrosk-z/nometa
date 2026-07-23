@@ -157,7 +157,7 @@
 		"riskFallback": "This metadata may reveal information beyond the visible contents of the file.",
 		"unknown": "unknown",
 		"unknownSize": "unknown size",
-		"byteCount": "{count} bytes",
+		"byteCount": "{count, plural, one {# byte} other {# bytes}}",
 		"risk": {
 			"GPS_EXACT_LOCATION": "Contains exact coordinates ({latitude}, {longitude}) — a recipient can map the point where this was taken.",
 			"DEVICE_SERIAL": "Contains a unique device serial number that can link this file to the device that created it.",
@@ -171,7 +171,7 @@
 			"DESCRIPTIVE_METADATA": "Contains descriptive text that may reveal context not visible in the file itself.",
 			"TIMESTAMP": "Records when the file was created or edited, which can reveal a private timeline.",
 			"SOFTWARE": "Names the software used to create or edit the file, adding a source fingerprint.",
-			"EMBEDDED_THUMBNAIL": "Contains a hidden {byteLength} preview that may show an earlier or uncropped image.",
+			"EMBEDDED_THUMBNAIL": "Contains a hidden preview ({byteLength}) that may show an earlier or uncropped image.",
 			"RAW_PROFILE_EXIF": "Contains a raw EXIF profile that can carry location, device, and author details.",
 			"XMP_METADATA": "Contains an XMP packet that can hold author, history, and descriptive information.",
 			"REVISION": "Shows the document revision count and can reveal part of its editing history.",
