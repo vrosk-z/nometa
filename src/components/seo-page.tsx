@@ -74,15 +74,19 @@ export function FaqSection({
 	title,
 	items,
 }: {
-	title: string;
+	// Optional: the FAQ page's h1 already names the list, so it skips the
+	// section heading instead of repeating the same text twice.
+	title?: string;
 	items: FaqItem[];
 }) {
 	return (
-		<section className="border-line border-t pt-12 sm:pt-16">
-			<h2 className="text-2xl font-medium tracking-[-0.025em] text-text">
-				{title}
-			</h2>
-			<div className="mt-6 divide-y divide-line rounded-card border border-line-strong bg-surface px-5 sm:px-7">
+		<section className="border-line border-t pt-12 first:border-t-0 first:pt-0 sm:pt-16">
+			{title ? (
+				<h2 className="text-2xl font-medium tracking-[-0.025em] text-text">
+					{title}
+				</h2>
+			) : null}
+			<div className="mt-6 divide-y divide-line rounded-card border border-line-strong bg-surface px-5 first:mt-0 sm:px-7">
 				{items.map((item) => (
 					<div className="py-6" key={item.question}>
 						<h3 className="text-base font-medium text-text">{item.question}</h3>

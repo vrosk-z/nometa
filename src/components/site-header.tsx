@@ -98,7 +98,6 @@ export function SiteHeader() {
 						aria-label={t(
 							nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
 						)}
-						aria-pressed={theme === "light"}
 						className="flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted hover:bg-surface-hover hover:text-text"
 					>
 						{theme === "dark" ? (

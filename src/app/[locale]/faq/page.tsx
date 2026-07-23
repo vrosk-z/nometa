@@ -26,8 +26,10 @@ export default async function FaqPage({ params }: Props) {
 
 	return (
 		<ArticleShell eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
+			{/* JSON-LD comes after the visible section so FaqSection is the first
+			    child and drops its top divider (the header already draws one). */}
+			<FaqSection items={faq} />
 			<FaqJsonLd items={faq} />
-			<FaqSection title={t("title")} items={faq} />
 			<div className="flex justify-center">
 				<Link
 					href="/#file-panel"

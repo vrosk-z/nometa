@@ -665,7 +665,9 @@ function EditPanel({
 					const inputId = `edit-${item.id}-${key}`;
 					return (
 						<div className="block" key={key}>
-							<div className="flex items-center justify-between gap-2">
+							{/* min-h keeps inputs of one grid row aligned whether or not
+							    the label row carries a Keep button */}
+							<div className="flex min-h-5 items-center justify-between gap-2">
 								<label
 									className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
 									htmlFor={inputId}
@@ -895,8 +897,15 @@ function FileCard({
 						: friendlyError(t, item.error.code)}
 				</div>
 			) : null}
-			{item.expanded && item.report ? (
-				<ReportView report={item.report} />
+			{item.report ? (
+				<div
+					className={`grid transition-[grid-template-rows,opacity] duration-150 ease-out motion-reduce:transition-none ${item.expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+					inert={!item.expanded}
+				>
+					<div className="min-h-0 overflow-hidden">
+						<ReportView report={item.report} />
+					</div>
+				</div>
 			) : null}
 			{(item.status === "editing" || item.status === "saving") &&
 			item.report ? (
@@ -1027,11 +1036,13 @@ export function MetadataWorkspace() {
 			pool
 				.clean(item.file, id)
 				.then((result) =>
+					// Collapse the report so the receipt is what the user sees;
+					// it stays reachable through the show-report toggle.
 					updateItem(id, {
 						status: "cleaned",
 						outputBytes: result.bytes,
 						receipt: result.receipt,
-						expanded: true,
+						expanded: false,
 					}),
 				)
 				.catch((error: unknown) => {
@@ -1089,11 +1100,12 @@ export function MetadataWorkspace() {
 			pool
 				.edit(item.file, fields, id)
 				.then((result) =>
+					// Same as cleaning: let the receipt take the stage.
 					updateItem(id, {
 						status: "edited",
 						outputBytes: result.bytes,
 						receipt: result.receipt,
-						expanded: true,
+						expanded: false,
 					}),
 				)
 				.catch((error: unknown) => {
@@ -1268,7 +1280,7 @@ export function MetadataWorkspace() {
 				</button>
 			</div>
 			{notice ? (
-				<div className="mt-4 flex items-center justify-between gap-3 rounded-compact border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
+				<div className="mx-3 mt-4 flex items-center justify-between gap-3 rounded-compact border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning sm:mx-5">
 					<span>{notice}</span>
 					<button
 						type="button"
@@ -1280,7 +1292,10 @@ export function MetadataWorkspace() {
 				</div>
 			) : null}
 			{items.length > 0 ? (
-				<div className="mt-6 space-y-3" aria-live="polite">
+				<div
+					className="mt-3 space-y-3 px-3 pb-3 sm:px-5 sm:pb-5"
+					aria-live="polite"
+				>
 					<div className="flex flex-wrap items-center justify-between gap-3 px-1">
 						<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
 							{t("field.count", { count: items.length })}
