@@ -21,7 +21,7 @@ export default async function Home({ params }: Props) {
 		<main className="flex-1">
 			<section className="mx-auto w-[min(1280px,calc(100vw-48px))] py-16 sm:py-24 lg:py-28">
 				<div className="max-w-4xl">
-					<p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">
+					<p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent-readable">
 						{t("eyebrow")}
 					</p>
 					<h1 className="mt-5 text-[clamp(2.6rem,7vw,5.75rem)] font-medium leading-[0.98] tracking-[-0.055em] text-text">

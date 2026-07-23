@@ -18,6 +18,8 @@
 	--accent-soft: #2f6bff2e;
 	--accent-text: #fff;
 	--accent-strong: #1f56df;
+	/* Accent usable as small text on --bg: needs >=4.5:1 in both themes. */
+	--accent-readable: var(--accent);
 	--secondary: #f4f4f5;
 	--secondary-text: #08080a;
 	--secondary-hover: #dedee2;
@@ -60,6 +62,7 @@
 	--accent-soft: #0074e41a;
 	--accent-text: #fff;
 	--accent-strong: #005bb0;
+	--accent-readable: var(--accent-strong);
 	--secondary: #151519;
 	--secondary-text: #f4f4f5;
 	--secondary-hover: #26262b;
@@ -89,6 +92,7 @@
 	--color-accent-soft: var(--accent-soft);
 	--color-accent-text: var(--accent-text);
 	--color-accent-strong: var(--accent-strong);
+	--color-accent-readable: var(--accent-readable);
 	--color-secondary: var(--secondary);
 	--color-secondary-text: var(--secondary-text);
 	--color-secondary-hover: var(--secondary-hover);

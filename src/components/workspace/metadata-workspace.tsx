@@ -597,7 +597,7 @@ function EntryRow({
 							entry.category !== "privacy"
 								? "border-line-strong bg-surface-2 text-muted"
 								: pendingEdit?.kind === "written"
-									? "border-accent/35 bg-accent-soft text-accent"
+									? "border-accent/35 bg-accent-soft text-accent-readable"
 									: pendingEdit?.kind === "kept"
 										? "border-success/35 bg-success/10 text-success"
 										: "border-danger/25 bg-danger/10 text-danger"
@@ -1383,6 +1383,7 @@ export function MetadataWorkspace() {
 						className="sr-only"
 						type="file"
 						multiple
+						aria-label={t("field.chooseLabel")}
 						onChange={(event) => {
 							if (event.target.files) addFiles(event.target.files);
 							event.target.value = "";

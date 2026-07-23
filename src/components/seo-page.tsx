@@ -35,7 +35,7 @@ export function ArticleShell({
 			<article className="mx-auto w-[min(800px,calc(100vw-48px))] py-14 sm:py-20 lg:py-24">
 				<Breadcrumb />
 				<header className="mt-12 border-line border-b pb-10 sm:pb-14">
-					<p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent">
+					<p className="font-mono text-[11px] uppercase tracking-[0.14em] text-accent-readable">
 						{eyebrow}
 					</p>
 					<h1 className="mt-5 text-[clamp(2.4rem,7vw,4.8rem)] font-medium leading-[1.02] tracking-[-0.05em] text-text">
