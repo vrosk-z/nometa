@@ -115,7 +115,6 @@
 			"showReport": "Show report for {file}",
 			"remove": "Remove {file}",
 			"dismiss": "Dismiss",
-			"cleanAll": "Clean all ({count})",
 			"downloadAll": "Download all (ZIP)"
 		},
 		"editor": {
@@ -130,6 +129,7 @@
 			"editValue": "Edit {field}",
 			"inputLabel": "New value for {field}",
 			"keepOriginal": "Keep original value",
+			"stopKeeping": "Stop keeping original value",
 			"clearChange": "Remove change for {field}",
 			"stateChanged": "{field}: {state}",
 			"invalidValue": "This value is not valid.",

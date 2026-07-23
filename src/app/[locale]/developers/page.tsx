@@ -76,7 +76,7 @@ export default async function DevelopersPage({ params }: Props) {
 					<p className="mt-3">{t("limits.reset")}</p>
 					<p className="mt-3">{t("limits.single")}</p>
 					<a
-						href="https://github.com/maralys/meta"
+						href="https://github.com/vrosk-z/maralys-meta-demo"
 						className="mt-5 inline-flex rounded-small font-medium text-warning underline decoration-warning/50 underline-offset-4 hover:text-text"
 					>
 						{t("limits.selfHost")}

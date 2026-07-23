@@ -115,7 +115,6 @@
 			"showReport": "Показать отчёт для {file}",
 			"remove": "Удалить {file}",
 			"dismiss": "Закрыть",
-			"cleanAll": "Очистить все ({count})",
 			"downloadAll": "Скачать все (ZIP)"
 		},
 		"editor": {
@@ -130,6 +129,7 @@
 			"editValue": "Изменить поле «{field}»",
 			"inputLabel": "Новое значение поля «{field}»",
 			"keepOriginal": "Оставить исходное значение",
+			"stopKeeping": "Перестать сохранять исходное значение",
 			"clearChange": "Отменить изменение поля «{field}»",
 			"stateChanged": "{field}: {state}",
 			"invalidValue": "Недопустимое значение.",

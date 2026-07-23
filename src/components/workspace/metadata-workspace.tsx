@@ -617,7 +617,7 @@ function EntryRow({
 										? t("editor.willKeep")
 										: t("editor.willRemove")}
 						</span>
-						{key && pendingEdit ? (
+						{key && pendingEdit?.kind !== "kept" ? (
 							<button
 								aria-label={t("editor.clearChange", { field: label })}
 								className="inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
@@ -632,21 +632,26 @@ function EntryRow({
 					{key ? (
 						<>
 							<button
+								aria-expanded={editing}
 								aria-label={t("editor.editValue", { field: label })}
-								className="inline-flex size-7 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+								className={`inline-flex size-7 items-center justify-center rounded-control border bg-surface-2 text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${editing ? "border-accent/50 bg-accent-soft text-accent" : "border-line-strong hover:bg-surface-hover hover:text-text"}`}
 								disabled={disabled}
 								onClick={() => {
 									setDraft("");
-									setEditing(true);
+									setEditing((current) => !current);
 								}}
 								type="button"
 							>
 								<Pencil className="size-3.5" aria-hidden="true" />
 							</button>
 							<button
-								aria-label={t("editor.keepOriginal")}
+								aria-label={t(
+									pendingEdit?.kind === "kept"
+										? "editor.stopKeeping"
+										: "editor.keepOriginal",
+								)}
 								aria-pressed={pendingEdit?.kind === "kept"}
-								className="inline-flex size-7 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-muted hover:border-success/50 hover:bg-success/10 hover:text-success focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+								className={`inline-flex size-7 items-center justify-center rounded-control border bg-surface-2 text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${pendingEdit?.kind === "kept" ? "border-danger/50 hover:bg-danger/10 hover:text-danger" : "border-line-strong hover:border-success/50 hover:bg-success/10 hover:text-success"}`}
 								disabled={disabled}
 								onClick={() => {
 									if (pendingEdit?.kind === "kept") {
@@ -662,7 +667,11 @@ function EntryRow({
 								}}
 								type="button"
 							>
-								<Check className="size-3.5" aria-hidden="true" />
+								{pendingEdit?.kind === "kept" ? (
+									<X className="size-3.5" aria-hidden="true" />
+								) : (
+									<Check className="size-3.5" aria-hidden="true" />
+								)}
 							</button>
 						</>
 					) : null}
@@ -1281,11 +1290,6 @@ export function MetadataWorkspace() {
 		[items, pool, t, updateItem],
 	);
 
-	const cleanAll = useCallback(() => {
-		for (const item of items)
-			if (item.status === "inspected" && !item.pendingEdits) cleanFile(item.id);
-	}, [cleanFile, items]);
-
 	const downloadBytes = useCallback(
 		(bytes: Uint8Array, name: string, type: string) => {
 			const url = URL.createObjectURL(
@@ -1338,9 +1342,6 @@ export function MetadataWorkspace() {
 	};
 
 	const outputCount = items.filter((item) => item.outputBytes).length;
-	const inspectedCount = items.filter(
-		(item) => item.status === "inspected" && !item.pendingEdits,
-	).length;
 
 	return (
 		<div id="file-panel">
@@ -1428,15 +1429,6 @@ export function MetadataWorkspace() {
 							{t("field.count", { count: items.length })}
 						</p>
 						<div className="flex items-center gap-2">
-							{inspectedCount > 0 ? (
-								<button
-									type="button"
-									onClick={cleanAll}
-									className="rounded-control border border-line-strong bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:bg-surface-hover"
-								>
-									{t("buttons.cleanAll", { count: inspectedCount })}
-								</button>
-							) : null}
 							{outputCount >= 2 ? (
 								<button
 									type="button"
