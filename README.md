@@ -4,13 +4,13 @@ See what your files reveal. Remove it here.
 
 Inspect, edit, and clean metadata in JPEG, PNG, WebP, PDF, and DOCX files entirely in your browser — files are parsed in Web Workers and never uploaded. Every cleaned file comes with a before/after diff receipt, verified by re-scanning the cleaned bytes.
 
-![Workspace: drop files to inspect](docs/media/landing.png)
+![Workspace: drop files to inspect](docs/media/landing-dark.png)
 
 <table>
 <tr>
 <td width="33%" valign="top"><img src="docs/media/report.png" alt="Metadata report with plain-language risks and offline GPS map"><br><sub><b>Report</b> — plain-language risk explanations, GPS on an offline map</sub></td>
 <td width="33%" valign="top"><img src="docs/media/receipt-diff.png" alt="Cleaning receipt with before/after diff and verification banner"><br><sub><b>Receipt</b> — before/after diff, verification re-scan of the output</sub></td>
-<td width="33%" valign="top"><img src="docs/media/edit-panel.png" alt="Metadata editor writing back selected fields"><br><sub><b>Editor</b> — write back selected fields into the cleaned copy</sub></td>
+<td width="33%" valign="top"><img src="docs/media/editor-inline.png" alt="Inline metadata editor with per-row keep/write/remove states"><br><sub><b>Editor</b> — per-row inline editing: keep, rewrite, or remove each field</sub></td>
 </tr>
 </table>
 
@@ -30,9 +30,11 @@ Inspect, edit, and clean metadata in JPEG, PNG, WebP, PDF, and DOCX files entire
 
 ### npm
 
-From the repository root (verified on Node 26):
+Verified on Node 26:
 
 ```bash
+git clone https://github.com/vrosk-z/maralys-meta-demo.git
+cd maralys-meta-demo
 npm install
 npm run build
 npm start
