@@ -194,6 +194,11 @@ export function stripDocx(
 		blankCoreFields(doc, NS.ext, "Company");
 		blankCoreFields(doc, NS.ext, "Manager");
 		blankCoreFields(doc, NS.ext, "TotalTime");
+		// Software fingerprints: the inventory reports these as privacy entries and
+		// the receipt claims their removal, so they must actually be blanked.
+		blankCoreFields(doc, NS.ext, "Application");
+		blankCoreFields(doc, NS.ext, "AppVersion");
+		blankCoreFields(doc, NS.ext, "Template");
 		files[PART.app] = serializeXml(doc);
 	}
 

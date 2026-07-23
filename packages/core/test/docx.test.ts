@@ -357,6 +357,21 @@ describe("verify + validity", () => {
 		expect(allAuthors(core).every((a) => a === "")).toBe(true);
 	});
 
+	it("blanks app.xml software fingerprints (Application/AppVersion/Template)", async () => {
+		const { bytes } = await docxModule.strip(load("everything.docx"), DEFAULTS);
+		const app = parsePart(bytes, "docProps/app.xml");
+		expect(firstText(app, EXT, "Application")).toBe("");
+		expect(firstText(app, EXT, "AppVersion")).toBe("");
+		expect(firstText(app, EXT, "Template")).toBe("");
+		// Re-inspection must not surface them either — this is what the user sees
+		// when re-checking a cleaned file.
+		const { entries } = await docxModule.inspect(bytes);
+		const keys = entries.map((e) => e.key);
+		expect(keys).not.toContain("application");
+		expect(keys).not.toContain("appVersion");
+		expect(keys).not.toContain("template");
+	});
+
 	it("detects a leftover title/subject/keywords/description a clean somehow left behind", async () => {
 		// Crafted directly (not via stripDocx) to prove verifyDocx itself catches
 		// these fields, independent of whether the writer actually blanks them.
