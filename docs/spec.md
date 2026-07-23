@@ -292,8 +292,20 @@ nearest-neighbor lookup.
       (animation is content), PDF signature listed as retained not removed,
       pdf-lib orphan XMP stream deletion, "unsupported" retain reason added,
       fflate ZIP mtime pinned to 1980 (no wall-clock leak).
-- [ ] Phase 3: full UI (batch dropzone → worker → report → clean → download),
-      diff, batch ZIP, GPS map, loading/error/empty states, i18n (ru/en), SEO
-- [x] Phase 4: demo REST (4 MB cap) + /developers, a11y pass, Lighthouse budget
-- [ ] Phase 5: one-command local launch (docker compose + npm path), README,
-      screenshots, demo video. NO cloud deploy.
+- [x] Phase 3: full UI (batch dropzone → worker → report → clean → download),
+      receipt diff, batch ZIP, offline GPS map + GeoNames geocoder, states,
+      i18n (ru/en), SEO pages. Later additions: metadata EDITOR (inline per-row
+      pencil/keep model, edit=clean+write semantics), all-fields raw view,
+      4-level severity scale, working theme toggle with completed light tokens.
+- [x] Phase 4: demo REST (4 MB cap + global 60/min backstop) + /developers,
+      a11y (Lighthouse 100), perf 99 / best-practices 100 / SEO 100 in prod
+      conditions (92 locally — canonical points at the public origin, correct).
+- [x] Phase 5 (delivery, 2026-07-23): one-command local launch (docker compose,
+      304 MB image + npm path), verified README + LICENSE (MIT) + GeoNames/
+      Natural Earth attribution, screenshots in docs/media/, demo video via
+      Playwright recording. Final polish day: Fable audits (UI matrix, i18n
+      terminology, test suite via mutation testing) → 226 tests total incl.
+      API-route suite and negative verify oracles; live systemd demo on :3100.
+      NO cloud deploy by owner decision.
+- [ ] Remaining (owner): public access for reviewers, GitHub repo + push,
+      submission message. Fix /developers GitHub link once the repo exists.
