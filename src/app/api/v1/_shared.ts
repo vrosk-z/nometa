@@ -148,7 +148,11 @@ async function readBoundedBody(request: Request): Promise<ArrayBuffer> {
 		if (done) break;
 		byteLength += value.byteLength;
 		if (byteLength > MAX_REQUEST_BYTES) {
-			await reader.cancel();
+			// undici's multipart encoder can enqueue one more chunk after cancel()
+			// and reject on a later tick with ERR_INVALID_STATE; nothing awaits that
+			// rejection, so it surfaces as an unhandled error. Swallow the cancel
+			// outcome explicitly — the 413 below is the real result.
+			await reader.cancel().catch(() => {});
 			throw new ApiError(413, "FILE_TOO_LARGE", FILE_TOO_LARGE_MESSAGE);
 		}
 		chunks.push(value);
