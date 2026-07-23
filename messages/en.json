@@ -39,8 +39,7 @@
 			"queued": "Queued",
 			"reading": "Reading",
 			"inspected": "Inspected",
-			"editing": "Editing",
-			"saving": "Saving edits",
+			"applying": "Applying changes",
 			"edited": "Edited",
 			"cleaning": "Cleaning",
 			"cleaned": "Cleaned",
@@ -79,6 +78,12 @@
 			"tabAllFields": "All fields",
 			"noRawTags": "No metadata found in this file."
 		},
+		"byteUnits": {
+			"b": "B",
+			"kb": "KB",
+			"mb": "MB",
+			"gb": "GB"
+		},
 		"receipt": {
 			"verified": "Verified: no supported privacy metadata remains",
 			"unverified": "Verification needs attention",
@@ -114,36 +119,23 @@
 			"downloadAll": "Download all (ZIP)"
 		},
 		"editor": {
-			"edit": "Edit",
-			"saveEdits": "Save edits",
-			"cancel": "Cancel",
-			"editMode": "Edit metadata",
-			"optionalHint": "Every field starts empty. Anything left blank is removed from the copy; only what you type here is written back.",
-			"originalHint": "Original: {value} — leave empty to remove",
+			"applyChanges": "Apply changes",
+			"applying": "Applying changes…",
+			"resetChanges": "Reset changes",
+			"changesReset": "Changes reset",
+			"willRemove": "will be removed",
+			"willWrite": "will be written: {value}",
+			"willKeep": "will be kept",
+			"kept": "kept",
+			"editValue": "Edit {field}",
+			"inputLabel": "New value for {field}",
 			"keepOriginal": "Keep original value",
-			"keep": "Keep",
-			"saving": "Saving edits…",
+			"clearChange": "Remove change for {field}",
+			"stateChanged": "{field}: {state}",
 			"invalidValue": "This value is not valid.",
 			"unsupported": "Editing is not supported for this format.",
 			"gpsHint": "Use decimal coordinates: lat,lon",
-			"dateHint": "Use ISO 8601 or EXIF format",
-			"fieldLabels": {
-				"author": {
-					"name": "Author",
-					"copyright": "Copyright"
-				},
-				"description": "Description",
-				"timestamp": {
-					"original": "Original date/time",
-					"modified": "Modification date/time"
-				},
-				"gps": {
-					"position": "GPS position"
-				},
-				"title": "Title",
-				"subject": "Subject",
-				"keywords": "Keywords"
-			}
+			"dateHint": "Use ISO 8601 or EXIF format"
 		},
 		"field": {
 			"title": "Inspection field",

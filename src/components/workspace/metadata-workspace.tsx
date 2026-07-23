@@ -19,9 +19,11 @@ import {
 	FileScan,
 	FileUp,
 	LoaderCircle,
+	Pencil,
 	ShieldCheck,
 	Trash2,
 	UploadCloud,
+	X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -40,14 +42,19 @@ type FileStatus =
 	| "queued"
 	| "reading"
 	| "inspected"
-	| "editing"
-	| "saving"
+	| "applying"
 	| "edited"
 	| "cleaning"
 	| "cleaned"
 	| "error";
 
-type FieldErrors = Partial<Record<EditableKey, string>>;
+type FieldErrors = Partial<Record<string, string>>;
+type PendingEdit = {
+	key: EditableKey;
+	kind: "written" | "kept";
+	value: string;
+};
+type PendingEdits = Record<string, PendingEdit>;
 
 type FileItem = {
 	id: string;
@@ -56,17 +63,19 @@ type FileItem = {
 	report?: MetadataReport;
 	receipt?: CleanReceipt;
 	outputBytes?: Uint8Array;
+	pendingEdits?: PendingEdits;
 	fieldErrors?: FieldErrors;
 	error?: { code: string; message: string };
 	expanded: boolean;
 };
 
-function formatBytes(bytes: number): string {
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+function formatBytes(t: WorkspaceTranslations, bytes: number): string {
+	if (bytes < 1024) return `${bytes} ${t("byteUnits.b")}`;
+	if (bytes < 1024 * 1024)
+		return `${(bytes / 1024).toFixed(1)} ${t("byteUnits.kb")}`;
 	if (bytes < 1024 * 1024 * 1024)
-		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-	return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+		return `${(bytes / (1024 * 1024)).toFixed(1)} ${t("byteUnits.mb")}`;
+	return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} ${t("byteUnits.gb")}`;
 }
 
 function cleanedName(name: string): string {
@@ -104,17 +113,6 @@ function editableFields(format: Format): EditableKey[] {
 const ALL_EDITABLE_KEYS: EditableKey[] = [
 	...new Set([...EDITABLE_FIELDS.image, ...EDITABLE_FIELDS.document]),
 ];
-
-function fieldValue(report: MetadataReport, key: EditableKey): string {
-	const entry = report.entries.find((candidate) => candidate.key === key);
-	if (!entry) return "";
-	if (key === "gps.position" && entry.risk?.params) {
-		const latitude = entry.risk.params.latitude;
-		const longitude = entry.risk.params.longitude;
-		if (latitude && longitude) return `${latitude}, ${longitude}`;
-	}
-	return entry.value;
-}
 
 const ERROR_CODES = new Set([
 	"UNSUPPORTED_FORMAT",
@@ -233,14 +231,6 @@ type SeverityLevel = Severity | "neutral";
 
 const SEVERITY_LEVELS: SeverityLevel[] = ["high", "medium", "low", "neutral"];
 
-function severityClasses(severity: SeverityLevel): string {
-	if (severity === "high") return "border-danger/35 bg-danger/10 text-danger";
-	if (severity === "medium")
-		return "border-warning/35 bg-warning/10 text-warning";
-	if (severity === "low") return "border-success/35 bg-success/10 text-success";
-	return "border-line-strong bg-surface-2 text-muted";
-}
-
 function SeverityDot({ severity }: { severity: SeverityLevel }) {
 	const color =
 		severity === "high"
@@ -271,7 +261,10 @@ function RiskSummary({ report }: { report: MetadataReport }) {
 		neutral: neutralEntryCount(report),
 	};
 	return (
-		<div className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.08em] text-muted">
+		<div
+			className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
+			data-risk-summary="true"
+		>
 			{SEVERITY_LEVELS.map((severity) => (
 				<span className="inline-flex items-center gap-1.5" key={severity}>
 					<SeverityDot severity={severity} />
@@ -333,7 +326,23 @@ function RawTagsView({ allTags }: { allTags: RawTag[] | undefined }) {
 	);
 }
 
-function ReportView({ report }: { report: MetadataReport }) {
+function ReportView({
+	fileId,
+	report,
+	pendingEdits,
+	fieldErrors,
+	disabled,
+	onPendingEdit,
+	onAnnounce,
+}: {
+	fileId: string;
+	report: MetadataReport;
+	pendingEdits: PendingEdits | undefined;
+	fieldErrors: FieldErrors | undefined;
+	disabled: boolean;
+	onPendingEdit: (entryId: string, edit: PendingEdit | undefined) => void;
+	onAnnounce: (message: string) => void;
+}) {
 	const t = useTranslations("Workspace");
 	const [tab, setTab] = useState<"overview" | "allFields">("overview");
 	return (
@@ -343,7 +352,9 @@ function ReportView({ report }: { report: MetadataReport }) {
 					{t("report.title")}
 				</p>
 				<p className="font-mono text-[10px] text-muted">
-					{t("report.scanned", { bytes: formatBytes(report.byteLength) })}
+					{t("report.scanned", {
+						bytes: formatBytes(t, report.byteLength),
+					})}
 				</p>
 			</div>
 			<div
@@ -380,20 +391,30 @@ function ReportView({ report }: { report: MetadataReport }) {
 						);
 						if (entries.length === 0) return null;
 						return (
-							<section
-								key={category}
-								aria-labelledby={`${category}-${report.format}`}
-							>
+							<section key={category} aria-labelledby={`${category}-${fileId}`}>
 								<h3
-									id={`${category}-${report.format}`}
+									id={`${category}-${fileId}`}
 									className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted"
 								>
 									{t(`categories.${category}`)}
 								</h3>
 								<div className="mt-2 divide-y divide-line rounded-compact border border-line bg-bg">
-									{entries.map((entry) => (
-										<EntryRow entry={entry} key={entry.id} />
-									))}
+									{entries.map((entry) => {
+										const key = editableKey(report.format, entry);
+										return (
+											<EntryRow
+												disabled={disabled}
+												editableKey={key}
+												entry={entry}
+												error={fieldErrors?.[entry.id]}
+												fileId={fileId}
+												key={entry.id}
+												onAnnounce={onAnnounce}
+												onPendingEdit={onPendingEdit}
+												pendingEdit={pendingEdits?.[entry.id]}
+											/>
+										);
+									})}
 								</div>
 							</section>
 						);
@@ -421,32 +442,231 @@ function gpsCoordinates(entry: Entry): [number, number] | null {
 	return [latitude, longitude];
 }
 
-function EntryRow({ entry }: { entry: Entry }) {
+function isEditableKey(key: string): key is EditableKey {
+	return ALL_EDITABLE_KEYS.some((candidate) => candidate === key);
+}
+
+function editableKey(format: Format, entry: Entry): EditableKey | null {
+	if (entry.category !== "privacy" || !isEditableKey(entry.key)) return null;
+	return editableFields(format).includes(entry.key) ? entry.key : null;
+}
+
+function EntryRow({
+	entry,
+	fileId,
+	editableKey: key,
+	pendingEdit,
+	error,
+	disabled,
+	onPendingEdit,
+	onAnnounce,
+}: {
+	entry: Entry;
+	fileId: string;
+	editableKey: EditableKey | null;
+	pendingEdit: PendingEdit | undefined;
+	error: string | undefined;
+	disabled: boolean;
+	onPendingEdit: (entryId: string, edit: PendingEdit | undefined) => void;
+	onAnnounce: (message: string) => void;
+}) {
 	const t = useTranslations("Workspace");
+	const [editing, setEditing] = useState(false);
+	const [draft, setDraft] = useState("");
+	const inputRef = useRef<HTMLInputElement>(null);
 	const severity = entry.risk?.severity ?? "neutral";
 	const coordinates = gpsCoordinates(entry);
+	const label = entryLabel(t, entry);
+	const original = coordinates
+		? `${coordinates[0]}, ${coordinates[1]}`
+		: entry.value;
+	const inputId = `inline-edit-${fileId}-${entry.id}`;
+	const hintId = `${inputId}-hint`;
+	const errorId = `${inputId}-error`;
+	const formatHint =
+		key === "gps.position"
+			? t("editor.gpsHint")
+			: key?.startsWith("timestamp.")
+				? t("editor.dateHint")
+				: null;
+	useEffect(() => {
+		if (editing) inputRef.current?.focus();
+	}, [editing]);
+
+	const announce = (state: string) =>
+		onAnnounce(t("editor.stateChanged", { field: label, state }));
+	const clearChange = () => {
+		if (!key) return;
+		onPendingEdit(entry.id, undefined);
+		announce(t("editor.willRemove"));
+	};
+	const commitDraft = () => {
+		if (!key) return;
+		const value = draft.trim();
+		if (value) {
+			onPendingEdit(entry.id, { key, kind: "written", value });
+			announce(t("editor.willWrite", { value }));
+		} else {
+			clearChange();
+		}
+		setDraft("");
+		setEditing(false);
+	};
+
 	return (
-		<div className="px-3.5 py-3 sm:px-4">
-			<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-				<div className="min-w-0">
-					<p className="text-sm font-medium text-text">
-						{entryLabel(t, entry)}
+		<div
+			className="px-3.5 py-3 sm:px-4"
+			data-metadata-category={entry.category}
+			data-metadata-key={entry.key}
+		>
+			<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+				<div className="min-w-0 w-full sm:w-auto sm:flex-1">
+					<p className="flex items-center gap-2 text-sm font-medium text-text">
+						<SeverityDot severity={severity} />
+						{label}
 					</p>
-					<p className="mt-1 break-words text-sm leading-6 text-muted">
-						{coordinates
-							? formatGpsCoordinates(coordinates[0], coordinates[1])
-							: entry.value}
-					</p>
-					{coordinates ? (
-						<GpsMap latitude={coordinates[0]} longitude={coordinates[1]} />
+					{editing && key ? (
+						<div className="mt-2 max-w-xl">
+							<label className="sr-only" htmlFor={inputId}>
+								{t("editor.inputLabel", { field: label })}
+							</label>
+							<input
+								ref={inputRef}
+								aria-describedby={
+									error ? errorId : formatHint ? hintId : undefined
+								}
+								aria-invalid={Boolean(error)}
+								className={`w-full rounded-control border bg-bg px-3 py-2 text-sm text-text outline-none placeholder:text-faint focus:border-accent focus:ring-3 focus:ring-accent/20 ${error ? "border-danger" : "border-line-strong"}`}
+								disabled={disabled}
+								id={inputId}
+								onChange={(event) => setDraft(event.target.value)}
+								onKeyDown={(event) => {
+									if (event.nativeEvent.isComposing) return;
+									if (event.key === "Enter") {
+										event.preventDefault();
+										commitDraft();
+									} else if (event.key === "Escape") {
+										event.preventDefault();
+										setDraft("");
+										setEditing(false);
+									}
+								}}
+								placeholder={original}
+								type="text"
+								value={draft}
+							/>
+							{error ? (
+								<p
+									className="mt-1.5 text-xs leading-5 text-danger"
+									id={errorId}
+									role="alert"
+								>
+									{error}
+								</p>
+							) : formatHint ? (
+								<p className="mt-1.5 text-xs leading-5 text-muted" id={hintId}>
+									{formatHint}
+								</p>
+							) : null}
+						</div>
+					) : (
+						<>
+							<p className="mt-1 break-words text-sm leading-6 text-muted">
+								{coordinates
+									? formatGpsCoordinates(coordinates[0], coordinates[1])
+									: entry.value}
+							</p>
+							{coordinates ? (
+								<GpsMap latitude={coordinates[0]} longitude={coordinates[1]} />
+							) : null}
+							{error ? (
+								<p
+									className="mt-1.5 text-xs leading-5 text-danger"
+									id={errorId}
+									role="alert"
+								>
+									{error}
+								</p>
+							) : null}
+						</>
+					)}
+				</div>
+				<div className="flex w-full max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:w-auto">
+					<span
+						className={`inline-flex min-h-7 max-w-72 items-center gap-1 rounded-pill border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.06em] ${
+							entry.category !== "privacy"
+								? "border-line-strong bg-surface-2 text-muted"
+								: pendingEdit?.kind === "written"
+									? "border-accent/35 bg-accent-soft text-accent"
+									: pendingEdit?.kind === "kept"
+										? "border-success/35 bg-success/10 text-success"
+										: "border-danger/25 bg-danger/10 text-danger"
+						}`}
+						data-row-state={
+							entry.category !== "privacy"
+								? "kept"
+								: (pendingEdit?.kind ?? "removed")
+						}
+					>
+						<span className="truncate">
+							{entry.category !== "privacy"
+								? t("editor.kept")
+								: pendingEdit?.kind === "written"
+									? t("editor.willWrite", { value: pendingEdit.value })
+									: pendingEdit?.kind === "kept"
+										? t("editor.willKeep")
+										: t("editor.willRemove")}
+						</span>
+						{key && pendingEdit ? (
+							<button
+								aria-label={t("editor.clearChange", { field: label })}
+								className="inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+								disabled={disabled}
+								onClick={clearChange}
+								type="button"
+							>
+								<X className="size-3" aria-hidden="true" />
+							</button>
+						) : null}
+					</span>
+					{key ? (
+						<>
+							<button
+								aria-label={t("editor.editValue", { field: label })}
+								className="inline-flex size-7 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+								disabled={disabled}
+								onClick={() => {
+									setDraft("");
+									setEditing(true);
+								}}
+								type="button"
+							>
+								<Pencil className="size-3.5" aria-hidden="true" />
+							</button>
+							<button
+								aria-label={t("editor.keepOriginal")}
+								aria-pressed={pendingEdit?.kind === "kept"}
+								className="inline-flex size-7 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-muted hover:border-success/50 hover:bg-success/10 hover:text-success focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+								disabled={disabled}
+								onClick={() => {
+									if (pendingEdit?.kind === "kept") {
+										clearChange();
+									} else {
+										onPendingEdit(entry.id, {
+											key,
+											kind: "kept",
+											value: original,
+										});
+										announce(t("editor.willKeep"));
+									}
+								}}
+								type="button"
+							>
+								<Check className="size-3.5" aria-hidden="true" />
+							</button>
+						</>
 					) : null}
 				</div>
-				<span
-					className={`inline-flex shrink-0 items-center gap-1.5 rounded-pill border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] ${severityClasses(severity)}`}
-				>
-					<SeverityDot severity={severity} />
-					{t(`severity.${severity}`)}
-				</span>
 			</div>
 			{entry.risk ? (
 				<p className="mt-2 max-w-3xl text-xs leading-5 text-muted">
@@ -477,6 +697,10 @@ function DiffEntry({
 					? "border-danger/20 bg-danger/10 text-danger line-through"
 					: "border-success/20 bg-success/10 text-success"
 			}`}
+			data-metadata-category={entry.category}
+			data-metadata-key={entry.key}
+			data-receipt-state={state}
+			data-retain-reason={retainReason}
 		>
 			<SeverityDot severity={severity} />
 			<span className="min-w-0 flex-1 truncate">
@@ -605,177 +829,36 @@ function ReceiptView({
 	);
 }
 
-function EditPanel({
-	item,
-	onSave,
-	onCancel,
-}: {
-	item: FileItem & { report: MetadataReport };
-	onSave: (fields: FieldEdit[]) => void;
-	onCancel: () => void;
-}) {
-	const t = useTranslations("Workspace");
-	const fields = editableFields(item.report.format);
-	// Privacy-safe default: fields start empty so a plain save can never
-	// re-embed the original data. The original is only shown as a
-	// placeholder/hint, and only written back if the user re-enters it.
-	const [values, setValues] = useState<Record<EditableKey, string>>(
-		() =>
-			Object.fromEntries(ALL_EDITABLE_KEYS.map((key) => [key, ""])) as Record<
-				EditableKey,
-				string
-			>,
-	);
-	const isSaving = item.status === "saving";
-
-	return (
-		<form
-			className="border-line border-t bg-surface-2/40 px-4 pb-5 pt-4 sm:px-5"
-			data-edit-panel="true"
-			onSubmit={(event) => {
-				event.preventDefault();
-				onSave(
-					fields.flatMap((key) => {
-						const value = values[key].trim();
-						return value ? [{ key, value }] : [];
-					}),
-				);
-			}}
-		>
-			<div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-				<div>
-					<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-accent">
-						{t("editor.editMode")}
-					</p>
-					<p className="mt-1 text-xs leading-5 text-muted">
-						{t("editor.optionalHint")}
-					</p>
-				</div>
-			</div>
-			<div className="grid gap-4 sm:grid-cols-2">
-				{fields.map((key) => {
-					const error = item.fieldErrors?.[key];
-					const original = fieldValue(item.report, key);
-					const formatHint =
-						key === "gps.position"
-							? t("editor.gpsHint")
-							: key.startsWith("timestamp.")
-								? t("editor.dateHint")
-								: null;
-					const inputId = `edit-${item.id}-${key}`;
-					return (
-						<div className="block" key={key}>
-							{/* min-h keeps inputs of one grid row aligned whether or not
-							    the label row carries a Keep button */}
-							<div className="flex min-h-5 items-center justify-between gap-2">
-								<label
-									className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
-									htmlFor={inputId}
-								>
-									{t(`editor.fieldLabels.${key}`)}
-								</label>
-								{original ? (
-									<button
-										className="rounded-small border border-line-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.06em] text-muted hover:bg-surface-hover hover:text-text"
-										type="button"
-										disabled={isSaving}
-										aria-label={t("editor.keepOriginal")}
-										onClick={() =>
-											setValues((current) => ({
-												...current,
-												[key]: original,
-											}))
-										}
-									>
-										{t("editor.keep")}
-									</button>
-								) : null}
-							</div>
-							<input
-								id={inputId}
-								className={`mt-2 w-full rounded-control border bg-bg px-3 py-2.5 text-sm text-text outline-none placeholder:text-faint focus:border-accent focus:ring-3 focus:ring-accent/20 ${error ? "border-danger" : "border-line-strong"}`}
-								type="text"
-								value={values[key]}
-								placeholder={original || undefined}
-								disabled={isSaving}
-								aria-invalid={Boolean(error)}
-								onChange={(event) =>
-									setValues((current) => ({
-										...current,
-										[key]: event.target.value,
-									}))
-								}
-							/>
-							<div className="mt-1.5 space-y-1">
-								{original ? (
-									<p className="text-xs leading-5 text-muted">
-										{t("editor.originalHint", { value: original })}
-									</p>
-								) : null}
-								{error ? (
-									<p className="text-xs leading-5 text-danger" role="alert">
-										{error}
-									</p>
-								) : formatHint ? (
-									<p className="text-xs leading-5 text-muted">{formatHint}</p>
-								) : null}
-							</div>
-						</div>
-					);
-				})}
-			</div>
-			<div className="mt-5 flex flex-wrap items-center gap-2">
-				<button
-					className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover disabled:cursor-wait disabled:opacity-70"
-					type="submit"
-					disabled={isSaving}
-				>
-					{isSaving ? (
-						<LoaderCircle
-							className="size-3.5 animate-spin motion-reduce:animate-none"
-							aria-hidden="true"
-						/>
-					) : null}
-					{t(isSaving ? "editor.saving" : "editor.saveEdits")}
-				</button>
-				<button
-					className="rounded-control border border-line-strong bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:bg-surface-hover disabled:opacity-50"
-					type="button"
-					disabled={isSaving}
-					onClick={onCancel}
-				>
-					{t("editor.cancel")}
-				</button>
-			</div>
-		</form>
-	);
-}
-
 function FileCard({
 	item,
 	onToggle,
 	onClean,
-	onEdit,
-	onSaveEdit,
-	onCancelEdit,
+	onApplyEdits,
+	onPendingEdit,
+	onResetEdits,
 	onRemove,
 	onDownload,
+	onAnnounce,
 }: {
 	item: FileItem;
 	onToggle: () => void;
 	onClean: () => void;
-	onEdit: () => void;
-	onSaveEdit: (fields: FieldEdit[]) => void;
-	onCancelEdit: () => void;
+	onApplyEdits: () => void;
+	onPendingEdit: (entryId: string, edit: PendingEdit | undefined) => void;
+	onResetEdits: () => void;
 	onRemove: () => void;
 	onDownload: () => void;
+	onAnnounce: (message: string) => void;
 }) {
 	const t = useTranslations("Workspace");
 	const isWorking =
 		item.status === "queued" ||
 		item.status === "reading" ||
 		item.status === "cleaning" ||
-		item.status === "saving";
+		item.status === "applying";
+	const hasPendingEdits = Boolean(
+		item.pendingEdits && Object.keys(item.pendingEdits).length > 0,
+	);
 	return (
 		<article
 			className="overflow-hidden rounded-card border border-line-strong bg-surface"
@@ -801,7 +884,7 @@ function FileCard({
 							) : null}
 						</div>
 						<div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted">
-							<span>{formatBytes(item.file.size)}</span>
+							<span>{formatBytes(t, item.file.size)}</span>
 							<span
 								className="inline-flex items-center gap-1.5"
 								data-file-status={item.status}
@@ -822,7 +905,9 @@ function FileCard({
 								{t(`statuses.${item.status}`)}
 							</span>
 						</div>
-						{item.report ? (
+						{item.report &&
+						item.status !== "cleaned" &&
+						item.status !== "edited" ? (
 							<div className="mt-3">
 								<RiskSummary report={item.report} />
 							</div>
@@ -830,23 +915,43 @@ function FileCard({
 					</div>
 				</div>
 				<div className="flex shrink-0 items-center gap-2">
-					{item.report && item.status === "inspected" ? (
-						<>
+					{item.report &&
+					(item.status === "inspected" || item.status === "applying") ? (
+						<div className="flex flex-wrap items-center justify-end gap-2">
+							{hasPendingEdits ? (
+								<button
+									className="px-1 py-2 text-xs text-muted underline decoration-line-strong underline-offset-4 hover:text-text disabled:opacity-50"
+									disabled={isWorking}
+									onClick={() => {
+										onResetEdits();
+										onAnnounce(t("editor.changesReset"));
+									}}
+									type="button"
+								>
+									{t("editor.resetChanges")}
+								</button>
+							) : null}
 							<button
-								className="rounded-control border border-line-strong bg-surface-2 px-3 py-2 text-xs font-medium text-text hover:bg-surface-hover"
+								className="inline-flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover disabled:cursor-wait disabled:opacity-70"
+								disabled={isWorking}
+								onClick={hasPendingEdits ? onApplyEdits : onClean}
 								type="button"
-								onClick={onEdit}
 							>
-								{t("editor.edit")}
+								{item.status === "applying" ? (
+									<LoaderCircle
+										className="size-3.5 animate-spin motion-reduce:animate-none"
+										aria-hidden="true"
+									/>
+								) : null}
+								{t(
+									item.status === "applying"
+										? "editor.applying"
+										: hasPendingEdits
+											? "editor.applyChanges"
+											: "buttons.clean",
+								)}
 							</button>
-							<button
-								className="rounded-control bg-accent px-3 py-2 text-xs font-medium text-accent-text hover:bg-accent-hover"
-								type="button"
-								onClick={onClean}
-							>
-								{t("buttons.clean")}
-							</button>
-						</>
+						</div>
 					) : null}
 					{(item.status === "cleaned" || item.status === "edited") &&
 					item.outputBytes ? (
@@ -903,17 +1008,17 @@ function FileCard({
 					inert={!item.expanded}
 				>
 					<div className="min-h-0 overflow-hidden">
-						<ReportView report={item.report} />
+						<ReportView
+							disabled={isWorking}
+							fieldErrors={item.fieldErrors}
+							fileId={item.id}
+							onAnnounce={onAnnounce}
+							onPendingEdit={onPendingEdit}
+							pendingEdits={item.pendingEdits}
+							report={item.report}
+						/>
 					</div>
 				</div>
-			) : null}
-			{(item.status === "editing" || item.status === "saving") &&
-			item.report ? (
-				<EditPanel
-					item={item as FileItem & { report: MetadataReport }}
-					onSave={(fields) => onSaveEdit(fields)}
-					onCancel={onCancelEdit}
-				/>
 			) : null}
 			{item.receipt && item.report ? (
 				<ReceiptView
@@ -1064,36 +1169,59 @@ export function MetadataWorkspace() {
 		[items, pool, t, updateItem],
 	);
 
-	const startEdit = useCallback(
+	const setPendingEdit = useCallback(
+		(id: string, entryId: string, edit: PendingEdit | undefined) => {
+			setItems((current) =>
+				current.map((item) => {
+					if (item.id !== id || item.status !== "inspected") return item;
+					const pendingEdits = { ...item.pendingEdits };
+					if (edit) {
+						for (const [candidateId, candidate] of Object.entries(pendingEdits))
+							if (candidate.key === edit.key) delete pendingEdits[candidateId];
+						pendingEdits[entryId] = edit;
+					} else {
+						delete pendingEdits[entryId];
+					}
+					const fieldErrors = { ...item.fieldErrors };
+					delete fieldErrors[entryId];
+					return {
+						...item,
+						pendingEdits:
+							Object.keys(pendingEdits).length > 0 ? pendingEdits : undefined,
+						fieldErrors:
+							Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
+						error: undefined,
+					};
+				}),
+			);
+		},
+		[],
+	);
+
+	const resetEdits = useCallback(
 		(id: string) => {
-			const item = items.find((candidate) => candidate.id === id);
-			if (!item?.report || item.status !== "inspected") return;
 			updateItem(id, {
-				status: "editing",
-				expanded: true,
+				pendingEdits: undefined,
 				fieldErrors: undefined,
 				error: undefined,
 			});
 		},
-		[items, updateItem],
+		[updateItem],
 	);
 
-	const cancelEdit = useCallback(
+	const applyEdits = useCallback(
 		(id: string) => {
 			const item = items.find((candidate) => candidate.id === id);
-			if (item?.status === "editing")
-				updateItem(id, { status: "inspected", fieldErrors: undefined });
-		},
-		[items, updateItem],
-	);
-
-	const saveEdit = useCallback(
-		(id: string, fields: FieldEdit[]) => {
-			const item = items.find((candidate) => candidate.id === id);
-			if (!item?.report || item.status !== "editing") return;
-			const report = item.report;
+			if (!item?.report || item.status !== "inspected" || !item.pendingEdits)
+				return;
+			const pendingEdits = item.pendingEdits;
+			const fields: FieldEdit[] = Object.values(pendingEdits).map((edit) => ({
+				key: edit.key,
+				value: edit.value,
+			}));
+			if (fields.length === 0) return;
 			updateItem(id, {
-				status: "saving",
+				status: "applying",
 				fieldErrors: undefined,
 				error: undefined,
 			});
@@ -1105,6 +1233,7 @@ export function MetadataWorkspace() {
 						status: "edited",
 						outputBytes: result.bytes,
 						receipt: result.receipt,
+						pendingEdits: undefined,
 						expanded: false,
 					}),
 				)
@@ -1116,22 +1245,21 @@ export function MetadataWorkspace() {
 						const key = ALL_EDITABLE_KEYS.find((candidate) =>
 							error.message.includes(candidate),
 						);
+						const offendingEntry = Object.entries(pendingEdits).find(
+							([, pending]) => !key || pending.key === key,
+						)?.[0];
+						const fieldErrors = offendingEntry
+							? { [offendingEntry]: t("editor.invalidValue") }
+							: {};
 						updateItem(id, {
-							status: "editing",
-							fieldErrors: key
-								? { [key]: error.message }
-								: Object.fromEntries(
-										editableFields(report.format).map((candidate) => [
-											candidate,
-											t("editor.invalidValue"),
-										]),
-									),
+							status: "inspected",
+							fieldErrors,
 						});
 						return;
 					}
 					if (error instanceof WorkerTaskError)
 						updateItem(id, {
-							status: "editing",
+							status: "inspected",
 							error: {
 								code: error.code,
 								message:
@@ -1142,7 +1270,7 @@ export function MetadataWorkspace() {
 						});
 					else
 						updateItem(id, {
-							status: "editing",
+							status: "inspected",
 							error: {
 								code: "PROCESSING_ERROR",
 								message: t("errors.PROCESSING_ERROR"),
@@ -1155,7 +1283,7 @@ export function MetadataWorkspace() {
 
 	const cleanAll = useCallback(() => {
 		for (const item of items)
-			if (item.status === "inspected") cleanFile(item.id);
+			if (item.status === "inspected" && !item.pendingEdits) cleanFile(item.id);
 	}, [cleanFile, items]);
 
 	const downloadBytes = useCallback(
@@ -1209,11 +1337,9 @@ export function MetadataWorkspace() {
 		addFiles(event.dataTransfer.files);
 	};
 
-	const cleanedCount = items.filter(
-		(item) => item.status === "cleaned" && item.outputBytes,
-	).length;
+	const outputCount = items.filter((item) => item.outputBytes).length;
 	const inspectedCount = items.filter(
-		(item) => item.status === "inspected",
+		(item) => item.status === "inspected" && !item.pendingEdits,
 	).length;
 
 	return (
@@ -1310,7 +1436,7 @@ export function MetadataWorkspace() {
 									{t("buttons.cleanAll", { count: inspectedCount })}
 								</button>
 							) : null}
-							{cleanedCount >= 2 ? (
+							{outputCount >= 2 ? (
 								<button
 									type="button"
 									onClick={() => void downloadAll()}
@@ -1328,11 +1454,12 @@ export function MetadataWorkspace() {
 							key={item.id}
 							onToggle={() => updateItem(item.id, { expanded: !item.expanded })}
 							onClean={() => cleanFile(item.id)}
-							onEdit={() => startEdit(item.id)}
-							onSaveEdit={(fields) => saveEdit(item.id, fields)}
-							onCancelEdit={() => cancelEdit(item.id)}
+							onApplyEdits={() => applyEdits(item.id)}
+							onPendingEdit={(key, edit) => setPendingEdit(item.id, key, edit)}
+							onResetEdits={() => resetEdits(item.id)}
 							onRemove={() => removeFile(item.id)}
 							onDownload={() => downloadOne(item)}
+							onAnnounce={setAnnouncement}
 						/>
 					))}
 				</div>
