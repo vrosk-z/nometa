@@ -212,7 +212,7 @@ overclaims inference ("your home address").
 | WebP | yes | yes, lossless | RIFF filter + VP8X/size fixup |
 | PDF | yes | yes, content-preserving | Info + catalog XMP; signed/encrypted → flagged |
 | DOCX | yes | yes, lossless | OPC repack, embedded images, comments/changes opt-in |
-| HEIC | yes | no (v1) | inspect + risks only; convert-to-JPEG → roadmap |
+| HEIC | no | no | never implemented in v1 (registry has no heic module); inspect + strip → roadmap |
 
 Roadmap (explicitly out of committed v1): XLSX/PPTX, HEIC conversion,
 MP3/FLAC/GIF/SVG, video (mp4box.js atom surgery), in-place HEIF box surgery.
