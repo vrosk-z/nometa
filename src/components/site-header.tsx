@@ -1,6 +1,6 @@
 "use client";
 
-import { FileScan, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
@@ -86,9 +86,20 @@ export function SiteHeader() {
 					href="/"
 					className="flex shrink-0 items-center gap-2.5 rounded-small text-[15px] font-medium tracking-[-0.01em] text-text"
 				>
-					<span className="flex size-8 items-center justify-center rounded-compact bg-surface">
-						<FileScan aria-hidden="true" className="size-4 text-accent" />
-					</span>
+					<svg
+						viewBox="0 0 5 5"
+						width="16"
+						height="16"
+						aria-hidden="true"
+						shapeRendering="crispEdges"
+						className="size-4 text-accent"
+					>
+						<rect x="0" y="0" width="1" height="5" fill="currentColor" />
+						<rect x="4" y="0" width="1" height="5" fill="currentColor" />
+						<rect x="1" y="1" width="1" height="1" fill="currentColor" />
+						<rect x="2" y="2" width="1" height="1" fill="currentColor" />
+						<rect x="3" y="1" width="1" height="1" fill="currentColor" />
+					</svg>
 					{t("productName")}
 				</Link>
 
