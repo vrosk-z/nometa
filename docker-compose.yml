@@ -5,10 +5,19 @@ services:
       dockerfile: Dockerfile
     image: maralys-meta:local
     ports:
-      # Host port is overridable; the container always listens on 3000.
-      - "${MARALYS_PORT:-3000}:3000"
+      # Bind to loopback only; terminate TLS in Caddy or Nginx.
+      - "127.0.0.1:${MARALYS_PORT:-4175}:3000"
     environment:
       NODE_ENV: production
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
     restart: unless-stopped
     # Stateless by design: no volumes, no external services.
     healthcheck:

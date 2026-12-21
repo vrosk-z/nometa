@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Stage 1: install deps and build the standalone server ----
-FROM node:26-alpine AS builder
+FROM docker.io/library/node:26-alpine AS builder
 WORKDIR /app
 
 # Copy workspace manifests first so `npm ci` is cached until deps change.
@@ -17,7 +17,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # ---- Stage 2: minimal runtime image ----
-FROM node:26-alpine AS runner
+FROM docker.io/library/node:26-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
