@@ -9,23 +9,41 @@ type Theme = "dark" | "light";
 
 const themeMediaQuery = "(prefers-color-scheme: dark)";
 
+function readStoredTheme(): Theme | null {
+	try {
+		const stored = localStorage.getItem("theme");
+		return stored === "dark" || stored === "light" ? stored : null;
+	} catch {
+		return null;
+	}
+}
+
 function currentTheme(): Theme {
 	return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
 function subscribeToTheme(onStoreChange: () => void): () => void {
 	const media = window.matchMedia(themeMediaQuery);
-	const observer = new MutationObserver(onStoreChange);
+	const expectedTheme = (): Theme =>
+		readStoredTheme() ?? (media.matches ? "dark" : "light");
+	const observer = new MutationObserver(() => {
+		// Next.js re-applies the [locale] layout's default data-theme="dark" on
+		// locale switches; restore the saved or OS theme before paint.
+		const expected = expectedTheme();
+		if (document.documentElement.dataset.theme !== expected) {
+			document.documentElement.dataset.theme = expected;
+			return;
+		}
+		onStoreChange();
+	});
 	observer.observe(document.documentElement, {
 		attributes: true,
 		attributeFilter: ["data-theme"],
 	});
-	const handleMediaChange = (event: MediaQueryListEvent) => {
-		// Keep the theme-init script's storage key/semantics: no valid
-		// "theme" override means the OS preference should drive the UI live.
-		const stored = localStorage.getItem("theme");
-		if (stored !== "dark" && stored !== "light") {
-			document.documentElement.dataset.theme = event.matches ? "dark" : "light";
+	const handleMediaChange = () => {
+		const stored = readStoredTheme();
+		if (!stored) {
+			document.documentElement.dataset.theme = media.matches ? "dark" : "light";
 		}
 		onStoreChange();
 	};
@@ -53,8 +71,12 @@ export function SiteHeader() {
 	const nextTheme: Theme = theme === "dark" ? "light" : "dark";
 
 	function toggleTheme(): void {
+		try {
+			localStorage.setItem("theme", nextTheme);
+		} catch {
+			// Ignore storage errors in restricted contexts.
+		}
 		document.documentElement.dataset.theme = nextTheme;
-		localStorage.setItem("theme", nextTheme);
 	}
 
 	return (
