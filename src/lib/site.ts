@@ -11,7 +11,7 @@ export type PagePath = (typeof PAGE_PATHS)[number];
 
 export function baseUrl(): string {
 	return (
-		process.env.NEXT_PUBLIC_BASE_URL ?? "https://meta.maralys.com"
+		process.env.NEXT_PUBLIC_BASE_URL ?? "https://meta.xook.duckdns.org"
 	).replace(/\/$/, "");
 }
 
@@ -26,7 +26,9 @@ export function localizedMetadata(
 	description: string,
 ): Metadata {
 	const canonical = localizedUrl(locale, path);
+	const ogImage = `${baseUrl()}/og-image.png`;
 	return {
+		metadataBase: new URL(baseUrl()),
 		title,
 		description,
 		alternates: {
@@ -44,6 +46,20 @@ export function localizedMetadata(
 			url: canonical,
 			siteName: "Maralys Meta",
 			locale: locale === "ru" ? "ru_RU" : "en_US",
+			images: [
+				{
+					url: ogImage,
+					width: 1200,
+					height: 630,
+					alt: "Maralys Meta — inspect and clean file metadata",
+				},
+			],
+		},
+		twitter: {
+			card: "summary_large_image",
+			title,
+			description,
+			images: [ogImage],
 		},
 	};
 }
