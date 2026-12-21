@@ -7,7 +7,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { CoreError } from "../src/errors.js";
@@ -30,21 +30,37 @@ const SENTINELS = {
 	xmpTitle: "SENTINEL_XMP_TITLE",
 };
 
-/** Resolve a CLI binary: PATH first, then known Arch locations. */
-function resolveBinary(name: string, candidates: string[]): string {
+/** Resolve a CLI binary: known locations first, then PATH. */
+function findBinary(name: string, candidates: string[]): string | undefined {
 	for (const c of candidates) {
 		if (existsSync(c)) {
 			return c;
 		}
 	}
-	return name; // rely on PATH
+	for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+		if (!dir) continue;
+		const full = join(dir, name);
+		if (existsSync(full)) {
+			return full;
+		}
+	}
+	return undefined;
 }
 
-const EXIFTOOL = resolveBinary("exiftool", [
+const EXIFTOOL = findBinary("exiftool", [
 	"/usr/bin/vendor_perl/exiftool",
 	"/usr/bin/exiftool",
 ]);
-const QPDF = resolveBinary("qpdf", ["/usr/bin/qpdf", "/usr/local/bin/qpdf"]);
+const QPDF = findBinary("qpdf", ["/usr/bin/qpdf", "/usr/local/bin/qpdf"]);
+const HAS_EXIFTOOL = EXIFTOOL !== undefined;
+const HAS_QPDF = QPDF !== undefined;
+
+if (!HAS_EXIFTOOL) {
+	console.warn("[oracle] exiftool not found — skipping PDF ExifTool checks");
+}
+if (!HAS_QPDF) {
+	console.warn("[oracle] qpdf not found — skipping PDF qpdf page-count checks");
+}
 
 function fixture(name: string): Uint8Array {
 	return new Uint8Array(readFileSync(join(FIXTURES, name)));
@@ -100,6 +116,9 @@ function writeTmp(bytes: Uint8Array, name = "cleaned.pdf"): string {
 
 /** Independent oracle (a): exiftool -json -G on a file. */
 function exiftoolJson(path: string): Record<string, unknown> {
+	if (!EXIFTOOL) {
+		throw new Error("exiftool binary is not available");
+	}
 	const out = execFileSync(EXIFTOOL, ["-json", "-G", path], {
 		encoding: "utf8",
 	});
@@ -109,6 +128,9 @@ function exiftoolJson(path: string): Record<string, unknown> {
 
 /** Independent oracle (b): qpdf --show-npages. */
 function qpdfNpages(path: string): number {
+	if (!QPDF) {
+		throw new Error("qpdf binary is not available");
+	}
 	const out = execFileSync(QPDF, ["--show-npages", path], { encoding: "utf8" });
 	return Number.parseInt(out.trim(), 10);
 }
@@ -235,10 +257,9 @@ describe("pdf inspect", () => {
 });
 
 describe("pdf strip", () => {
-	it("erases every Info sentinel and preserves the page count", async () => {
+	it("erases every Info sentinel", async () => {
 		const input = fixture("info-only.pdf");
 		expect(pdfContainsSentinel(input, SENTINELS.author)).toBe(true);
-		const beforePages = qpdfNpages(writeTmp(input, "before.pdf"));
 
 		const result = await pdfModule.strip(input, resolveOptions());
 
@@ -258,10 +279,6 @@ describe("pdf strip", () => {
 		// pdf-lib must not re-inject its own Producer.
 		expect(bufferContains(result.bytes, "pdf-lib")).toBe(false);
 
-		const cleanedPath = writeTmp(result.bytes);
-		assertExiftoolClean(cleanedPath);
-		expect(qpdfNpages(cleanedPath)).toBe(beforePages);
-
 		const verify = await pdfModule.verify(result.bytes);
 		expect(verify.verified).toBe(true);
 		expect(verify.leftovers).toHaveLength(0);
@@ -277,26 +294,16 @@ describe("pdf strip", () => {
 		expect(bufferContains(result.bytes, SENTINELS.xmpTitle)).toBe(false);
 		expect(bufferContains(result.bytes, "xpacket")).toBe(false);
 
-		const cleanedPath = writeTmp(result.bytes);
-		assertExiftoolClean(cleanedPath);
-
 		const verify = await pdfModule.verify(result.bytes);
 		expect(verify.verified).toBe(true);
 	});
 
-	it("cleans Info + XMP and keeps all pages of a multi-page PDF", async () => {
+	it("cleans Info + XMP on a multi-page PDF", async () => {
 		const input = fixture("everything.pdf");
-		const beforePages = qpdfNpages(writeTmp(input, "before.pdf"));
-		expect(beforePages).toBe(3);
-
 		const result = await pdfModule.strip(input, resolveOptions());
 		for (const s of [SENTINELS.author, SENTINELS.xmp, SENTINELS.producer]) {
 			expect(pdfContainsSentinel(result.bytes, s)).toBe(false);
 		}
-
-		const cleanedPath = writeTmp(result.bytes);
-		assertExiftoolClean(cleanedPath);
-		expect(qpdfNpages(cleanedPath)).toBe(3);
 
 		const verify = await pdfModule.verify(result.bytes);
 		expect(verify.verified).toBe(true);
@@ -316,12 +323,10 @@ describe("pdf strip", () => {
 		expect(result.removed.some((e) => e.id === "signature")).toBe(false);
 	});
 
-	it("warns that embedded images are not processed and keeps them", async () => {
+	it("warns that embedded images are not processed", async () => {
 		const input = fixture("image.pdf");
 		const result = await pdfModule.strip(input, resolveOptions());
 		expect(result.warnings).toContain("EMBEDDED_IMAGES_NOT_PROCESSED");
-		// The image XObject survives: page count and image stream intact.
-		expect(qpdfNpages(writeTmp(result.bytes))).toBe(1);
 		expect(pdfContainsSentinel(result.bytes, SENTINELS.author)).toBe(false);
 	});
 
@@ -334,11 +339,6 @@ describe("pdf strip", () => {
 		const kept = result.retained.filter((e) => e.key.startsWith("timestamp."));
 		expect(kept.length).toBeGreaterThanOrEqual(1);
 		expect(kept.every((e) => e.retainReason === "user-choice")).toBe(true);
-
-		// Dates remain in exiftool view, but identity fields are still gone.
-		const meta = exiftoolJson(writeTmp(result.bytes));
-		expect(meta["PDF:CreateDate"]).toBeDefined();
-		expect(meta["PDF:Author"]).toBeUndefined();
 		expect(pdfContainsSentinel(result.bytes, SENTINELS.author)).toBe(false);
 
 		// keepTimestamps preserves dates -> they are not privacy leftovers here,
@@ -357,6 +357,52 @@ describe("pdf strip", () => {
 		// Reloading through inspect must not throw.
 		await expect(pdfModule.inspect(result.bytes)).resolves.toBeDefined();
 	});
+});
+
+describe("pdf external oracles", () => {
+	it.skipIf(!HAS_QPDF)(
+		"qpdf confirms page counts are preserved on cleaned PDFs",
+		async () => {
+			for (const [name, expectedPages] of [
+				["info-only.pdf", undefined],
+				["everything.pdf", 3],
+				["image.pdf", 1],
+			] as const) {
+				const input = fixture(name);
+				const beforePages = qpdfNpages(writeTmp(input, `before-${name}`));
+				if (expectedPages !== undefined) {
+					expect(beforePages).toBe(expectedPages);
+				}
+				const result = await pdfModule.strip(input, resolveOptions());
+				expect(qpdfNpages(writeTmp(result.bytes, `after-${name}`))).toBe(
+					beforePages,
+				);
+			}
+		},
+	);
+
+	it.skipIf(!HAS_EXIFTOOL)(
+		"exiftool confirms cleaned PDFs carry no privacy metadata",
+		async () => {
+			for (const name of ["info-only.pdf", "xmp.pdf", "everything.pdf"]) {
+				const result = await pdfModule.strip(fixture(name), resolveOptions());
+				assertExiftoolClean(writeTmp(result.bytes, `clean-${name}`));
+			}
+		},
+	);
+
+	it.skipIf(!HAS_EXIFTOOL)(
+		"exiftool confirms keepTimestamps preserves dates without author",
+		async () => {
+			const result = await pdfModule.strip(
+				fixture("info-only.pdf"),
+				resolveOptions({ keepTimestamps: true }),
+			);
+			const meta = exiftoolJson(writeTmp(result.bytes, "timestamps.pdf"));
+			expect(meta["PDF:CreateDate"]).toBeDefined();
+			expect(meta["PDF:Author"]).toBeUndefined();
+		},
+	);
 });
 
 describe("pdf verify", () => {

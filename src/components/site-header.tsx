@@ -1,6 +1,6 @@
 "use client";
 
-import { FileScan, Languages, Moon, Sun } from "lucide-react";
+import { FileScan, Moon, Sun } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useSyncExternalStore } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
@@ -58,47 +58,76 @@ export function SiteHeader() {
 	}
 
 	return (
-		<header className="border-line border-b bg-bg">
-			<div className="mx-auto flex min-h-18 w-[min(1280px,calc(100vw-48px))] items-center justify-between gap-4 py-3">
+		<header className="bg-bg">
+			<div className="mx-auto flex min-h-17 w-[min(1200px,calc(100vw-48px))] flex-wrap items-center justify-between gap-x-5 gap-y-2 py-2.5 sm:flex-nowrap">
 				<Link
 					href="/"
-					className="flex shrink-0 items-center gap-2.5 rounded-compact text-[15px] font-medium tracking-[-0.01em] text-text"
+					className="flex shrink-0 items-center gap-2.5 rounded-small text-[15px] font-medium tracking-[-0.01em] text-text"
 				>
-					<span className="flex size-8 items-center justify-center rounded-compact border border-line-strong bg-surface">
+					<span className="flex size-8 items-center justify-center rounded-compact bg-surface">
 						<FileScan aria-hidden="true" className="size-4 text-accent" />
 					</span>
 					{t("productName")}
 				</Link>
 
 				<nav
-					className="hidden items-center gap-5 text-xs text-muted lg:flex"
+					className="order-3 flex w-full items-center justify-between gap-2 text-xs text-muted sm:order-none sm:w-auto sm:justify-start sm:gap-1 sm:text-sm"
 					aria-label={t("productName")}
 				>
-					<Link className="rounded-small hover:text-text" href="/">
+					<Link
+						className="whitespace-nowrap rounded-small px-1 py-1 hover:bg-surface hover:text-text sm:px-3 sm:py-1.5"
+						href="/"
+					>
 						{t("tool")}
 					</Link>
-					<Link className="rounded-small hover:text-text" href="/what-is-exif">
-						{t("exif")}
-					</Link>
 					<Link
-						className="rounded-small hover:text-text"
+						className="whitespace-nowrap rounded-small px-1 py-1 hover:bg-surface hover:text-text sm:px-3 sm:py-1.5"
 						href="/what-is-metadata"
 					>
 						{t("metadata")}
 					</Link>
-					<Link className="rounded-small hover:text-text" href="/faq">
+					<Link
+						className="whitespace-nowrap rounded-small px-1 py-1 hover:bg-surface hover:text-text sm:px-3 sm:py-1.5"
+						href="/faq"
+					>
 						{t("faq")}
+					</Link>
+					<Link
+						className="whitespace-nowrap rounded-small px-1 py-1 hover:bg-surface hover:text-text sm:px-3 sm:py-1.5"
+						href="/developers"
+					>
+						API
 					</Link>
 				</nav>
 
-				<div className="flex items-center gap-2">
+				<div className="flex shrink-0 items-center gap-3">
+					<fieldset
+						className="m-0 inline-flex items-center gap-2 border-0 p-0"
+						aria-label={t("languageSelector")}
+					>
+						{(["en", "ru"] as const).map((loc) => (
+							<button
+								key={loc}
+								type="button"
+								aria-pressed={locale === loc}
+								onClick={() => router.replace(pathname, { locale: loc })}
+								className={`cursor-pointer border-b-[1.5px] px-0.5 py-1 font-mono text-xs uppercase ${
+									locale === loc
+										? "border-accent text-text"
+										: "border-transparent text-muted hover:text-text"
+								}`}
+							>
+								{loc}
+							</button>
+						))}
+					</fieldset>
 					<button
 						type="button"
 						onClick={toggleTheme}
 						aria-label={t(
 							nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
 						)}
-						className="flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted hover:bg-surface-hover hover:text-text"
+						className="flex size-8 cursor-pointer items-center justify-center rounded-small text-muted hover:bg-surface hover:text-text"
 					>
 						{theme === "dark" ? (
 							<Sun aria-hidden="true" className="size-4" />
@@ -106,25 +135,6 @@ export function SiteHeader() {
 							<Moon aria-hidden="true" className="size-4" />
 						)}
 					</button>
-					<label className="relative flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface text-muted hover:bg-surface-hover hover:text-text focus-within:shadow-[var(--focus-ring)]">
-						<span className="sr-only">{t("languageSelector")}</span>
-						<Languages
-							aria-hidden="true"
-							className="pointer-events-none size-4"
-						/>
-						<select
-							value={locale}
-							aria-label={t("languageSelector")}
-							className="absolute inset-0 cursor-pointer opacity-0"
-							onChange={(event) => {
-								const nextLocale = event.target.value === "ru" ? "ru" : "en";
-								router.replace(pathname, { locale: nextLocale });
-							}}
-						>
-							<option value="en">English</option>
-							<option value="ru">Русский</option>
-						</select>
-					</label>
 				</div>
 			</div>
 		</header>

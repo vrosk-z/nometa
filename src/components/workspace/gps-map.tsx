@@ -226,7 +226,7 @@ export function GpsMap({
 
 	if (state.status === "loading") {
 		return (
-			<p className="mt-3 font-mono text-[10px] text-muted" role="status">
+			<p className="mt-3 font-mono text-xs text-muted" role="status">
 				{t("loading")}
 			</p>
 		);
@@ -251,7 +251,7 @@ export function GpsMap({
 		<figure className="mt-3 w-full max-w-[280px]" data-gps-context="true">
 			<svg
 				aria-label={t("aria", { coordinates, location })}
-				className="block h-auto w-full overflow-hidden rounded-compact border border-line-strong bg-surface-2"
+				className="block h-auto w-full overflow-hidden rounded-compact bg-surface"
 				data-gps-map="true"
 				height={MAP_HEIGHT}
 				role="img"
@@ -260,7 +260,7 @@ export function GpsMap({
 			>
 				<path
 					d={state.data.landPath}
-					className="fill-surface-3 stroke-line-strong"
+					className="fill-surface-3 stroke-line"
 					fillRule="evenodd"
 					strokeWidth="0.45"
 					vectorEffect="non-scaling-stroke"
@@ -281,7 +281,7 @@ export function GpsMap({
 			</svg>
 			<figcaption>
 				<p className="mt-2 text-xs font-medium text-text">{location}</p>
-				<p className="mt-1 font-mono text-[9px] leading-4 text-muted">
+				<p className="mt-1 font-mono text-[11px] leading-4 text-muted">
 					{t("attribution")}
 				</p>
 			</figcaption>

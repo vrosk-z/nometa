@@ -3,7 +3,6 @@ import type { Locale } from "@/i18n/routing";
 
 export const PAGE_PATHS = [
 	"",
-	"/what-is-exif",
 	"/what-is-metadata",
 	"/faq",
 	"/developers",

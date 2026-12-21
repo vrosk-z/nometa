@@ -26,10 +26,31 @@ import {
 	X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { formatGpsCoordinates, GpsMap } from "@/components/workspace/gps-map";
 import { riskText, type WorkspaceTranslations } from "@/lib/risk-texts";
-import { WorkerPool, WorkerTaskError } from "@/lib/worker/pool";
+import { WorkerTaskError } from "@/lib/worker/pool";
+import {
+	createWorkspaceItems,
+	type FieldErrors,
+	type FileItem,
+	getServerWorkspaceSnapshot,
+	getWorkspacePool,
+	getWorkspaceSnapshot,
+	type PendingEdit,
+	type PendingEdits,
+	removeWorkspaceItem,
+	setWorkspaceNotice,
+	setWorkspacePendingEdit,
+	subscribeWorkspace,
+	updateWorkspaceItem,
+} from "@/lib/workspace/store";
 
 const CATEGORY_ORDER: Category[] = [
 	"privacy",
@@ -37,37 +58,6 @@ const CATEGORY_ORDER: Category[] = [
 	"provenance",
 	"unknown",
 ];
-
-type FileStatus =
-	| "queued"
-	| "reading"
-	| "inspected"
-	| "applying"
-	| "edited"
-	| "cleaning"
-	| "cleaned"
-	| "error";
-
-type FieldErrors = Partial<Record<string, string>>;
-type PendingEdit = {
-	key: EditableKey;
-	kind: "written" | "kept";
-	value: string;
-};
-type PendingEdits = Record<string, PendingEdit>;
-
-type FileItem = {
-	id: string;
-	file: File;
-	status: FileStatus;
-	report?: MetadataReport;
-	receipt?: CleanReceipt;
-	outputBytes?: Uint8Array;
-	pendingEdits?: PendingEdits;
-	fieldErrors?: FieldErrors;
-	error?: { code: string; message: string };
-	expanded: boolean;
-};
 
 function formatBytes(t: WorkspaceTranslations, bytes: number): string {
 	if (bytes < 1024) return `${bytes} ${t("byteUnits.b")}`;
@@ -262,7 +252,7 @@ function RiskSummary({ report }: { report: MetadataReport }) {
 	};
 	return (
 		<div
-			className="flex flex-wrap items-center gap-3 font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
+			className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-muted"
 			data-risk-summary="true"
 		>
 			{SEVERITY_LEVELS.map((severity) => (
@@ -275,28 +265,11 @@ function RiskSummary({ report }: { report: MetadataReport }) {
 	);
 }
 
-function SeverityLegend() {
-	const t = useTranslations("Workspace");
-	return (
-		<ul
-			aria-label={t("severity.legend")}
-			className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-compact border border-line bg-surface px-3 py-2.5 font-mono text-[10px] uppercase tracking-[0.08em] text-muted"
-		>
-			{SEVERITY_LEVELS.map((severity) => (
-				<li className="inline-flex items-center gap-1.5" key={severity}>
-					<SeverityDot severity={severity} />
-					{t(`severity.${severity}`)}
-				</li>
-			))}
-		</ul>
-	);
-}
-
 function RawTagsView({ allTags }: { allTags: RawTag[] | undefined }) {
 	const t = useTranslations("Workspace");
 	if (!allTags || allTags.length === 0) {
 		return (
-			<div className="rounded-compact border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
+			<div className="rounded-compact bg-surface-2 px-4 py-3 text-sm text-muted">
 				{t("report.noRawTags")}
 			</div>
 		);
@@ -306,10 +279,8 @@ function RawTagsView({ allTags }: { allTags: RawTag[] | undefined }) {
 		<div className="space-y-4">
 			{Array.from(groups, ([group, tags]) => (
 				<section key={group}>
-					<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-						{group}
-					</h3>
-					<dl className="mt-2 divide-y divide-line overflow-hidden rounded-compact border border-line bg-surface-2 font-mono text-xs">
+					<h3 className="text-xs font-medium text-faint">{group}</h3>
+					<dl className="mt-2 divide-y divide-line overflow-hidden rounded-compact bg-surface-2 font-mono text-xs">
 						{tags.map((tag) => (
 							<div
 								className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(10rem,0.36fr)_minmax(0,1fr)] sm:gap-4"
@@ -329,6 +300,7 @@ function RawTagsView({ allTags }: { allTags: RawTag[] | undefined }) {
 function ReportView({
 	fileId,
 	report,
+	tab,
 	pendingEdits,
 	fieldErrors,
 	disabled,
@@ -337,6 +309,7 @@ function ReportView({
 }: {
 	fileId: string;
 	report: MetadataReport;
+	tab: "overview" | "allFields";
 	pendingEdits: PendingEdits | undefined;
 	fieldErrors: FieldErrors | undefined;
 	disabled: boolean;
@@ -344,47 +317,24 @@ function ReportView({
 	onAnnounce: (message: string) => void;
 }) {
 	const t = useTranslations("Workspace");
-	const [tab, setTab] = useState<"overview" | "allFields">("overview");
 	return (
 		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
 			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-					{t("report.title")}
-				</p>
-				<p className="font-mono text-[10px] text-muted">
+				<p className="text-xs font-medium text-faint">{t("report.title")}</p>
+				<p className="font-mono text-xs tabular-nums text-faint">
 					{t("report.scanned", {
 						bytes: formatBytes(t, report.byteLength),
 					})}
 				</p>
 			</div>
-			<div
-				className="mb-4 inline-flex rounded-control border border-line bg-surface-2 p-0.5"
-				role="tablist"
-			>
-				{(["overview", "allFields"] as const).map((value) => (
-					<button
-						aria-selected={tab === value}
-						className={`rounded-small px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] transition-colors ${tab === value ? "bg-bg text-text shadow-sm" : "text-muted hover:text-text"}`}
-						key={value}
-						onClick={() => setTab(value)}
-						role="tab"
-						type="button"
-					>
-						{t(
-							`report.${value === "overview" ? "tabOverview" : "tabAllFields"}`,
-						)}
-					</button>
-				))}
-			</div>
 			{tab === "allFields" ? (
 				<RawTagsView allTags={report.allTags} />
 			) : report.entries.length === 0 ? (
-				<div className="rounded-compact border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
+				<div className="rounded-compact bg-success/10 px-4 py-3 text-sm text-success">
 					{t("report.empty")}
 				</div>
 			) : (
 				<div className="space-y-5">
-					<SeverityLegend />
 					{CATEGORY_ORDER.map((category) => {
 						const entries = report.entries.filter(
 							(entry) => entry.category === category,
@@ -394,11 +344,11 @@ function ReportView({
 							<section key={category} aria-labelledby={`${category}-${fileId}`}>
 								<h3
 									id={`${category}-${fileId}`}
-									className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted"
+									className="text-xs font-medium text-faint"
 								>
 									{t(`categories.${category}`)}
 								</h3>
-								<div className="mt-2 divide-y divide-line rounded-compact border border-line bg-bg">
+								<div className="mt-2 divide-y divide-line rounded-compact bg-surface-2">
 									{entries.map((entry) => {
 										const key = editableKey(report.format, entry);
 										return (
@@ -536,7 +486,7 @@ function EntryRow({
 									error ? errorId : formatHint ? hintId : undefined
 								}
 								aria-invalid={Boolean(error)}
-								className={`w-full rounded-control border bg-bg px-3 py-2 text-sm text-text outline-none placeholder:text-faint focus:border-accent focus:ring-3 focus:ring-accent/20 ${error ? "border-danger" : "border-line-strong"}`}
+								className={`w-full rounded-control bg-bg px-3 py-2 text-sm text-text outline-none placeholder:text-faint ${error ? "ring-2 ring-danger" : ""}`}
 								disabled={disabled}
 								id={inputId}
 								onChange={(event) => setDraft(event.target.value)}
@@ -593,14 +543,14 @@ function EntryRow({
 				</div>
 				<div className="flex w-full max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:w-auto">
 					<span
-						className={`inline-flex min-h-7 max-w-72 items-center gap-1 rounded-pill border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.06em] ${
+						className={`inline-flex min-h-7 max-w-72 items-center gap-1 rounded-small px-2 py-1 font-mono text-[11px] ${
 							entry.category !== "privacy"
-								? "border-line-strong bg-surface-2 text-muted"
+								? "bg-surface-3 text-muted"
 								: pendingEdit?.kind === "written"
-									? "border-accent/35 bg-accent-soft text-accent-readable"
+									? "bg-accent-soft text-accent"
 									: pendingEdit?.kind === "kept"
-										? "border-success/35 bg-success/10 text-success"
-										: "border-danger/25 bg-danger/10 text-danger"
+										? "bg-success/12 text-success"
+										: "bg-danger/12 text-danger"
 						}`}
 						data-row-state={
 							entry.category !== "privacy"
@@ -634,7 +584,7 @@ function EntryRow({
 							<button
 								aria-expanded={editing}
 								aria-label={t("editor.editValue", { field: label })}
-								className={`inline-flex size-7 items-center justify-center rounded-control border bg-surface-2 text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${editing ? "border-accent/50 bg-accent-soft text-accent" : "border-line-strong hover:bg-surface-hover hover:text-text"}`}
+								className={`inline-flex size-7 items-center justify-center rounded-small bg-surface-3 text-muted ${editing ? "bg-accent-soft text-accent" : "hover:bg-surface-hover hover:text-text"}`}
 								disabled={disabled}
 								onClick={() => {
 									setDraft("");
@@ -651,7 +601,7 @@ function EntryRow({
 										: "editor.keepOriginal",
 								)}
 								aria-pressed={pendingEdit?.kind === "kept"}
-								className={`inline-flex size-7 items-center justify-center rounded-control border bg-surface-2 text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${pendingEdit?.kind === "kept" ? "border-danger/50 hover:bg-danger/10 hover:text-danger" : "border-line-strong hover:border-success/50 hover:bg-success/10 hover:text-success"}`}
+								className={`inline-flex size-7 items-center justify-center rounded-small bg-surface-3 text-muted ${pendingEdit?.kind === "kept" ? "hover:bg-danger/12 hover:text-danger" : "hover:bg-success/12 hover:text-success"}`}
 								disabled={disabled}
 								onClick={() => {
 									if (pendingEdit?.kind === "kept") {
@@ -701,10 +651,10 @@ function DiffEntry({
 	const retainReason = "retainReason" in entry ? entry.retainReason : undefined;
 	return (
 		<li
-			className={`flex items-center gap-2 rounded-small border px-2.5 py-2 text-xs ${
+			className={`flex items-center gap-2 rounded-small px-2.5 py-2 text-xs ${
 				state === "removed"
-					? "border-danger/20 bg-danger/10 text-danger line-through"
-					: "border-success/20 bg-success/10 text-success"
+					? "bg-danger/12 text-danger line-through"
+					: "bg-success/12 text-success"
 			}`}
 			data-metadata-category={entry.category}
 			data-metadata-key={entry.key}
@@ -717,7 +667,7 @@ function DiffEntry({
 				{retainReason === "user-edit" ? `: ${entry.value}` : ""}
 			</span>
 			{retainReason === "user-edit" ? (
-				<span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em]">
+				<span className="shrink-0 font-mono text-[11px]">
 					{t("receipt.userEdit")}
 				</span>
 			) : null}
@@ -741,7 +691,7 @@ function ReceiptView({
 	return (
 		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
 			<div
-				className={`flex items-start gap-3 rounded-compact border px-4 py-3 ${receipt.verified ? "border-success/35 bg-success/10" : "border-warning/35 bg-warning/10"}`}
+				className={`flex items-start gap-3 rounded-compact px-4 py-3 ${receipt.verified ? "bg-success/12" : "bg-warning/12"}`}
 			>
 				{receipt.verified ? (
 					<ShieldCheck
@@ -777,12 +727,12 @@ function ReceiptView({
 				</div>
 			</div>
 			<div className="mt-4 grid gap-3 sm:grid-cols-2" data-receipt-diff="true">
-				<div className="rounded-compact border border-line bg-bg p-3">
+				<div className="rounded-compact bg-surface-2 p-3">
 					<div className="flex items-center justify-between gap-3">
-						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+						<h3 className="text-xs font-medium text-faint">
 							{t("receipt.before")}
 						</h3>
-						<span className="font-mono text-[9px] text-muted">
+						<span className="font-mono text-[11px] tabular-nums text-faint">
 							{t("receipt.fields", { count: report.entries.length })}
 						</span>
 					</div>
@@ -804,12 +754,12 @@ function ReceiptView({
 						<p className="mt-2 text-xs text-muted">{t("receipt.noFields")}</p>
 					)}
 				</div>
-				<div className="rounded-compact border border-line bg-bg p-3">
+				<div className="rounded-compact bg-surface-2 p-3">
 					<div className="flex items-center justify-between gap-3">
-						<h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+						<h3 className="text-xs font-medium text-faint">
 							{t("receipt.after")}
 						</h3>
-						<span className="font-mono text-[9px] text-muted">
+						<span className="font-mono text-[11px] tabular-nums text-faint">
 							{t("receipt.fields", { count: receipt.retained.length })}
 						</span>
 					</div>
@@ -820,14 +770,14 @@ function ReceiptView({
 							))}
 						</ul>
 					) : (
-						<p className="mt-2 rounded-small border border-success/20 bg-success/10 px-2.5 py-2 text-xs text-success">
+						<p className="mt-2 rounded-small bg-success/12 px-2.5 py-2 text-xs text-success">
 							{t("receipt.noneRemain")}
 						</p>
 					)}
 				</div>
 			</div>
 			{receipt.warnings.length > 0 ? (
-				<div className="mt-4 rounded-compact border border-warning/30 bg-warning/10 px-3 py-2 text-xs leading-5 text-warning">
+				<div className="mt-4 rounded-compact bg-warning/12 px-3 py-2 text-xs leading-5 text-warning">
 					<strong>{t("receipt.notices")}</strong>{" "}
 					{receipt.warnings
 						.map((warning) => warningText(t, warning))
@@ -860,6 +810,7 @@ function FileCard({
 	onAnnounce: (message: string) => void;
 }) {
 	const t = useTranslations("Workspace");
+	const [tab, setTab] = useState<"overview" | "allFields">("overview");
 	const isWorking =
 		item.status === "queued" ||
 		item.status === "reading" ||
@@ -870,12 +821,12 @@ function FileCard({
 	);
 	return (
 		<article
-			className="overflow-hidden rounded-card border border-line-strong bg-surface"
+			className="overflow-hidden rounded-card bg-surface"
 			data-file-card="true"
 		>
 			<div className="flex flex-wrap items-start justify-between gap-4 px-4 py-4 sm:px-5">
 				<div className="flex min-w-0 items-start gap-3">
-					<div className="flex size-10 shrink-0 items-center justify-center rounded-control border border-line bg-surface-2 text-accent">
+					<div className="flex size-10 shrink-0 items-center justify-center rounded-control bg-surface-2 text-accent">
 						<FileScan className="size-4" aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
@@ -887,7 +838,7 @@ function FileCard({
 								{item.file.name}
 							</h2>
 							{item.report ? (
-								<span className="rounded-pill border border-line-strong bg-surface-2 px-2 py-1 font-mono text-[9px] uppercase tracking-[0.08em] text-muted">
+								<span className="rounded-small bg-surface-2 px-2 py-0.5 font-mono text-[11px] text-muted">
 									{t(`formatBadges.${item.report.format}`)}
 								</span>
 							) : null}
@@ -921,6 +872,30 @@ function FileCard({
 								<RiskSummary report={item.report} />
 							</div>
 						) : null}
+						{item.report ? (
+							<div
+								className="mt-3 inline-flex rounded-control bg-surface-2 p-0.5"
+								role="tablist"
+							>
+								{(["overview", "allFields"] as const).map((value) => (
+									<button
+										aria-selected={tab === value}
+										className={`rounded-small px-3 py-1 text-xs font-medium transition-colors ${tab === value ? "bg-surface-3 text-text" : "text-muted hover:text-text"}`}
+										key={value}
+										onClick={() => {
+											setTab(value);
+											if (!item.expanded) onToggle();
+										}}
+										role="tab"
+										type="button"
+									>
+										{t(
+											`report.${value === "overview" ? "tabOverview" : "tabAllFields"}`,
+										)}
+									</button>
+								))}
+							</div>
+						) : null}
 					</div>
 				</div>
 				<div className="flex shrink-0 items-center gap-2">
@@ -929,7 +904,7 @@ function FileCard({
 						<div className="flex flex-wrap items-center justify-end gap-2">
 							{hasPendingEdits ? (
 								<button
-									className="px-1 py-2 text-xs text-muted underline decoration-line-strong underline-offset-4 hover:text-text disabled:opacity-50"
+									className="px-1 py-2 text-xs text-muted underline decoration-line underline-offset-4 hover:text-text disabled:opacity-50"
 									disabled={isWorking}
 									onClick={() => {
 										onResetEdits();
@@ -975,7 +950,7 @@ function FileCard({
 					) : null}
 					{item.report ? (
 						<button
-							className="inline-flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-muted hover:bg-surface-hover hover:text-text"
+							className="inline-flex size-9 items-center justify-center rounded-control bg-surface-2 text-muted hover:bg-surface-hover hover:text-text"
 							type="button"
 							onClick={onToggle}
 							aria-expanded={item.expanded}
@@ -991,7 +966,7 @@ function FileCard({
 						</button>
 					) : null}
 					<button
-						className="inline-flex size-9 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-muted hover:bg-surface-hover hover:text-danger"
+						className="inline-flex size-9 items-center justify-center rounded-control bg-surface-2 text-muted hover:bg-surface-hover hover:text-danger"
 						type="button"
 						onClick={onRemove}
 						aria-label={t("buttons.remove", { file: item.file.name })}
@@ -1001,7 +976,7 @@ function FileCard({
 				</div>
 			</div>
 			{item.error ? (
-				<div className="mx-4 mb-4 flex items-start gap-2 rounded-compact border border-danger/30 bg-danger/10 px-3 py-2 text-xs leading-5 text-danger sm:mx-5">
+				<div className="mx-4 mb-4 flex items-start gap-2 rounded-compact bg-danger/12 px-3 py-2 text-xs leading-5 text-danger sm:mx-5">
 					<AlertCircle
 						className="mt-0.5 size-3.5 shrink-0"
 						aria-hidden="true"
@@ -1025,6 +1000,7 @@ function FileCard({
 							onPendingEdit={onPendingEdit}
 							pendingEdits={item.pendingEdits}
 							report={item.report}
+							tab={tab}
 						/>
 					</div>
 				</div>
@@ -1042,36 +1018,22 @@ function FileCard({
 
 export function MetadataWorkspace() {
 	const t = useTranslations("Workspace");
-	const [items, setItems] = useState<FileItem[]>([]);
-	const [notice, setNotice] = useState<string | null>(null);
+	const { items, notice } = useSyncExternalStore(
+		subscribeWorkspace,
+		getWorkspaceSnapshot,
+		getServerWorkspaceSnapshot,
+	);
 	const [dragging, setDragging] = useState(false);
 	const [announcement, setAnnouncement] = useState("");
 	const inputRef = useRef<HTMLInputElement>(null);
-	const poolRef = useRef<WorkerPool | null>(null);
-	const idRef = useRef(0);
-
-	const pool = useMemo(() => {
-		const value = new WorkerPool();
-		poolRef.current = value;
-		return value;
-	}, []);
-
-	useEffect(() => () => pool.terminate(), [pool]);
 
 	const updateItem = useCallback(
 		(id: string, update: Partial<FileItem>) => {
-			setItems((current) =>
-				current.map((item) => (item.id === id ? { ...item, ...update } : item)),
-			);
-			if (update.status) {
-				setItems((current) => {
-					const item = current.find((i) => i.id === id);
-					if (item)
-						setAnnouncement(
-							`${item.file.name}: ${t(`statuses.${update.status as FileStatus}`)}`,
-						);
-					return current;
-				});
+			const updated = updateWorkspaceItem(id, update);
+			if (updated && update.status) {
+				setAnnouncement(
+					`${updated.file.name}: ${t(`statuses.${update.status}`)}`,
+				);
 			}
 		},
 		[t],
@@ -1089,7 +1051,7 @@ export function MetadataWorkspace() {
 				});
 				return;
 			}
-			pool
+			getWorkspacePool()
 				.inspect(item.file, item.id, () =>
 					updateItem(item.id, { status: "reading" }),
 				)
@@ -1112,42 +1074,29 @@ export function MetadataWorkspace() {
 						});
 				});
 		},
-		[pool, t, updateItem],
+		[t, updateItem],
 	);
 
 	const addFiles = useCallback(
 		(fileList: FileList | File[]) => {
 			const files = Array.from(fileList);
 			if (files.length === 0) return;
-			const newItems = files.map((file) => {
-				idRef.current += 1;
-				return {
-					id: `file-${idRef.current}`,
-					file,
-					status: "queued" as const,
-					expanded: false,
-				};
-			});
-			setItems((current) => [...current, ...newItems]);
+			const newItems = createWorkspaceItems(files);
 			for (const item of newItems) processFile(item);
 		},
 		[processFile],
 	);
 
-	const removeFile = useCallback(
-		(id: string) => {
-			pool.remove(id);
-			setItems((current) => current.filter((item) => item.id !== id));
-		},
-		[pool],
-	);
+	const removeFile = useCallback((id: string) => {
+		removeWorkspaceItem(id);
+	}, []);
 
 	const cleanFile = useCallback(
 		(id: string) => {
 			const item = items.find((candidate) => candidate.id === id);
 			if (!item?.report || item.status !== "inspected") return;
 			updateItem(id, { status: "cleaning" });
-			pool
+			getWorkspacePool()
 				.clean(item.file, id)
 				.then((result) =>
 					// Collapse the report so the receipt is what the user sees;
@@ -1175,34 +1124,12 @@ export function MetadataWorkspace() {
 						});
 				});
 		},
-		[items, pool, t, updateItem],
+		[items, t, updateItem],
 	);
 
 	const setPendingEdit = useCallback(
 		(id: string, entryId: string, edit: PendingEdit | undefined) => {
-			setItems((current) =>
-				current.map((item) => {
-					if (item.id !== id || item.status !== "inspected") return item;
-					const pendingEdits = { ...item.pendingEdits };
-					if (edit) {
-						for (const [candidateId, candidate] of Object.entries(pendingEdits))
-							if (candidate.key === edit.key) delete pendingEdits[candidateId];
-						pendingEdits[entryId] = edit;
-					} else {
-						delete pendingEdits[entryId];
-					}
-					const fieldErrors = { ...item.fieldErrors };
-					delete fieldErrors[entryId];
-					return {
-						...item,
-						pendingEdits:
-							Object.keys(pendingEdits).length > 0 ? pendingEdits : undefined,
-						fieldErrors:
-							Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
-						error: undefined,
-					};
-				}),
-			);
+			setWorkspacePendingEdit(id, entryId, edit);
 		},
 		[],
 	);
@@ -1234,7 +1161,7 @@ export function MetadataWorkspace() {
 				fieldErrors: undefined,
 				error: undefined,
 			});
-			pool
+			getWorkspacePool()
 				.edit(item.file, fields, id)
 				.then((result) =>
 					// Same as cleaning: let the receipt take the stage.
@@ -1287,7 +1214,7 @@ export function MetadataWorkspace() {
 						});
 				});
 		},
-		[items, pool, t, updateItem],
+		[items, t, updateItem],
 	);
 
 	const downloadBytes = useCallback(
@@ -1323,7 +1250,7 @@ export function MetadataWorkspace() {
 		);
 		if (cleaned.length < 2) return;
 		try {
-			const bytes = await pool.zip(
+			const bytes = await getWorkspacePool().zip(
 				cleaned.map((item) => ({
 					name: cleanedName(item.file.name),
 					bytes: item.outputBytes,
@@ -1331,9 +1258,9 @@ export function MetadataWorkspace() {
 			);
 			downloadBytes(bytes, "maralys-cleaned.zip", "application/zip");
 		} catch {
-			setNotice(t("errors.zip"));
+			setWorkspaceNotice(t("errors.zip"));
 		}
-	}, [downloadBytes, items, pool, t]);
+	}, [downloadBytes, items, t]);
 
 	const handleDrop = (event: React.DragEvent<HTMLButtonElement>) => {
 		event.preventDefault();
@@ -1348,20 +1275,10 @@ export function MetadataWorkspace() {
 			<span className="sr-only" role="status" aria-atomic="true">
 				{announcement}
 			</span>
-			<div className="flex items-center justify-between border-line border-b px-5 py-3 font-mono text-[10px] uppercase tracking-[0.12em] text-muted sm:px-6">
-				<span>{t("field.title")}</span>
-				<span className="inline-flex items-center gap-1.5">
-					<span
-						className="size-1.5 rounded-full bg-success"
-						aria-hidden="true"
-					/>
-					{t("field.local")}
-				</span>
-			</div>
-			<div className="p-3 sm:p-5">
+			<div>
 				<button
 					type="button"
-					className={`flex min-h-72 w-full cursor-pointer flex-col items-center justify-center rounded-card border border-dashed px-6 text-center transition-colors sm:min-h-88 ${dragging ? "border-accent bg-accent-soft" : "border-line-strong bg-bg hover:border-accent/70"}`}
+					className={`group flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-card px-6 text-center transition-colors sm:min-h-72 ${dragging ? "bg-surface-3" : "bg-surface hover:bg-surface-2"}`}
 					onClick={() => inputRef.current?.click()}
 					onDragEnter={(event) => {
 						event.preventDefault();
@@ -1391,7 +1308,9 @@ export function MetadataWorkspace() {
 						}}
 						onClick={(event) => event.stopPropagation()}
 					/>
-					<span className="flex size-12 items-center justify-center rounded-control border border-line-strong bg-surface-2 text-accent">
+					<span
+						className={`flex size-12 items-center justify-center rounded-control transition-colors ${dragging ? "bg-accent text-accent-text" : "bg-surface-2 text-accent group-hover:bg-surface-3"}`}
+					>
 						{dragging ? (
 							<UploadCloud className="size-5" aria-hidden="true" />
 						) : (
@@ -1402,30 +1321,25 @@ export function MetadataWorkspace() {
 						{t("field.drop")}
 					</p>
 					<p className="mt-2 text-sm text-muted">{t("field.choose")}</p>
-					<p className="mt-5 font-mono text-[10px] uppercase tracking-[0.1em] text-muted">
-						{t("field.private")}
-					</p>
+					<p className="mt-5 text-xs text-faint">{t("field.private")}</p>
 				</button>
 			</div>
 			{notice ? (
-				<div className="mx-3 mt-4 flex items-center justify-between gap-3 rounded-compact border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning sm:mx-5">
+				<div className="mt-4 flex items-center justify-between gap-3 rounded-compact bg-warning/12 px-4 py-3 text-sm text-warning">
 					<span>{notice}</span>
 					<button
 						type="button"
 						className="text-xs underline"
-						onClick={() => setNotice(null)}
+						onClick={() => setWorkspaceNotice(null)}
 					>
 						{t("buttons.dismiss")}
 					</button>
 				</div>
 			) : null}
 			{items.length > 0 ? (
-				<div
-					className="mt-3 space-y-3 px-3 pb-3 sm:px-5 sm:pb-5"
-					aria-live="polite"
-				>
+				<div className="mt-4 space-y-3" aria-live="polite">
 					<div className="flex flex-wrap items-center justify-between gap-3 px-1">
-						<p className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+						<p className="text-xs font-medium text-faint">
 							{t("field.count", { count: items.length })}
 						</p>
 						<div className="flex items-center gap-2">

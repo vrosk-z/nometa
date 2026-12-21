@@ -2,7 +2,6 @@
 	"Header": {
 		"productName": "Maralys Meta",
 		"tool": "Tool",
-		"exif": "What is EXIF?",
 		"metadata": "What is metadata?",
 		"faq": "FAQ",
 		"themeToggleDark": "Switch to dark theme",
@@ -12,21 +11,14 @@
 	"Footer": {
 		"productName": "Maralys Meta",
 		"tagline": "Files never leave your browser.",
-		"product": "Product",
-		"learn": "Learn",
-		"inspect": "Inspect metadata",
-		"clean": "Clean files",
-		"exif": "What is EXIF?",
-		"metadata": "What is metadata?",
-		"faq": "FAQ",
-		"developers": "Developers",
-		"navigation": "Footer"
+		"portfolio": "Portfolio",
+		"github": "GitHub",
+		"demoNotice": "Demo project · MIT"
 	},
 	"Landing": {
-		"eyebrow": "Local metadata tools",
-		"headline": "See what your files reveal.",
-		"headlineMuted": "Remove it here.",
-		"subtext": "Inspect hidden metadata and make a clean copy without uploading the original."
+		"headline": "Inspect and clean",
+		"headlineMuted": "file metadata",
+		"subtext": "Shows GPS coordinates, camera model, author, and timestamps in JPEG, PNG, WebP, PDF, and DOCX. Runs in your browser without uploading files."
 	},
 	"Workspace": {
 		"categories": {
@@ -49,8 +41,7 @@
 			"high": "high",
 			"medium": "medium",
 			"low": "low",
-			"neutral": "neutral",
-			"legend": "Severity scale"
+			"neutral": "neutral"
 		},
 		"errors": {
 			"UNSUPPORTED_FORMAT": "This file type is not supported yet. Try JPEG, PNG, WebP, PDF, or DOCX.",
@@ -151,7 +142,7 @@
 		"unknownSize": "unknown size",
 		"byteCount": "{count, plural, one {# byte} other {# bytes}}",
 		"risk": {
-			"GPS_EXACT_LOCATION": "Contains exact coordinates ({latitude}, {longitude}) — a recipient can map the point where this was taken.",
+			"GPS_EXACT_LOCATION": "Contains exact coordinates ({latitude}, {longitude}). Anyone with the file can look up where it was taken.",
 			"DEVICE_SERIAL": "Contains a unique device serial number that can link this file to the device that created it.",
 			"DEVICE_MODEL": "Names the device model used to create the file, which can help fingerprint its source.",
 			"AUTHOR_IDENTITY": "Names an author or creator, which can identify the person behind this file.",
@@ -268,7 +259,6 @@
 		}
 	},
 	"ExifPage": {
-		"eyebrow": "Photo privacy guide",
 		"title": "What is EXIF metadata?",
 		"lead": "EXIF is a block of information saved inside an image by cameras, phones, scanners, and editing software. It travels with the image unless an app removes it.",
 		"sections": {
@@ -301,7 +291,6 @@
 		}
 	},
 	"FileMetadataPage": {
-		"eyebrow": "File privacy guide",
 		"title": "What is file metadata?",
 		"lead": "Metadata is information about a file rather than its visible content. It can describe who created it, where it came from, when it changed, and which software touched it.",
 		"sections": {
@@ -326,7 +315,6 @@
 		"toolLink": "Inspect a file locally"
 	},
 	"DevelopersPage": {
-		"eyebrow": "REST demo · v1",
 		"title": "Maralys Meta API",
 		"lead": "The same core that powers the browser tool is available as a REST API for automation and integration. Files are processed in memory and never stored.",
 		"limits": {
@@ -357,9 +345,14 @@
 		}
 	},
 	"FaqPage": {
-		"eyebrow": "Product answers",
 		"title": "Frequently asked questions",
 		"lead": "How local processing, cleaning, and verification work in Maralys Meta.",
+		"about": {
+			"title": "What this is",
+			"body": "Maralys Meta is an earlier open-source demo built with AI assistance. It inspects, edits, and cleans metadata in JPEG, PNG, WebP, PDF, and DOCX files inside browser Web Workers, then re-scans the cleaned copy to verify the result. GPS coordinates are plotted on bundled offline Natural Earth and GeoNames data without external requests. The same isomorphic @maralys/core package powers the demo REST API.",
+			"license": "MIT · source code & demo limits",
+			"github": "github.com/vrosk-z/maralys-meta-demo"
+		},
 		"questions": {
 			"q1": "Does my file leave my browser?",
 			"a1": "No. Inspection and cleaning run in Web Workers in your browser. The file bytes are not uploaded to Maralys Meta.",

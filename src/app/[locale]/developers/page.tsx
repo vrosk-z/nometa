@@ -4,10 +4,10 @@ import { ArticleShell } from "@/components/seo-page";
 import type { Locale } from "@/i18n/routing";
 import { localizedMetadata } from "@/lib/site";
 
-const INSPECT_EXAMPLE = `curl -X POST https://meta.maralys.com/api/v1/inspect \\
+const INSPECT_EXAMPLE = `curl -X POST http://localhost:3000/api/v1/inspect \\
   -F "file=@photo.jpg"`;
 
-const CLEAN_EXAMPLE = `curl -X POST https://meta.maralys.com/api/v1/clean \\
+const CLEAN_EXAMPLE = `curl -X POST http://localhost:3000/api/v1/clean \\
   -F "file=@photo.jpg" \\
   --output photo.cleaned.jpg`;
 
@@ -66,18 +66,18 @@ export default async function DevelopersPage({ params }: Props) {
 	] as const;
 
 	return (
-		<ArticleShell eyebrow={t("eyebrow")} title={t("title")} lead={t("lead")}>
+		<ArticleShell title={t("title")} lead={t("lead")}>
 			<section>
-				<h2 className="text-2xl font-medium tracking-[-0.025em] text-text">
+				<h2 className="font-display text-2xl font-medium tracking-[-0.012em] text-text">
 					{t("limits.title")}
 				</h2>
-				<div className="mt-5 rounded-card border border-warning/30 bg-warning/10 p-5 text-sm leading-7 text-muted sm:p-6">
+				<div className="mt-5 rounded-card bg-surface p-5 text-sm leading-7 text-muted sm:p-6">
 					<p>{t("limits.hosted")}</p>
 					<p className="mt-3">{t("limits.reset")}</p>
 					<p className="mt-3">{t("limits.single")}</p>
 					<a
 						href="https://github.com/vrosk-z/maralys-meta-demo"
-						className="mt-5 inline-flex rounded-small font-medium text-warning underline decoration-warning/50 underline-offset-4 hover:text-text"
+						className="mt-5 inline-flex rounded-small font-medium text-accent underline decoration-accent-soft underline-offset-4 hover:decoration-accent"
 					>
 						{t("limits.selfHost")}
 					</a>
@@ -85,17 +85,17 @@ export default async function DevelopersPage({ params }: Props) {
 			</section>
 
 			<section>
-				<h2 className="text-2xl font-medium tracking-[-0.025em] text-text">
+				<h2 className="font-display text-2xl font-medium tracking-[-0.012em] text-text">
 					{t("endpoints.title")}
 				</h2>
 				<div className="mt-6 space-y-6">
 					{endpoints.map((endpoint) => (
 						<article
-							className="overflow-hidden rounded-card border border-line-strong bg-surface"
+							className="overflow-hidden rounded-card bg-surface"
 							key={endpoint.path}
 						>
-							<header className="flex flex-wrap items-center gap-3 border-line border-b px-4 py-3 sm:px-5">
-								<span className="rounded-pill bg-accent px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.1em] text-accent-text">
+							<header className="flex flex-wrap items-center gap-3 bg-surface-2 px-4 py-3 sm:px-5">
+								<span className="rounded-small bg-accent-soft px-2 py-0.5 font-mono text-xs font-medium text-accent">
 									POST
 								</span>
 								<code className="font-mono text-sm text-text">
@@ -106,32 +106,30 @@ export default async function DevelopersPage({ params }: Props) {
 								<p className="text-sm leading-7 text-muted">
 									{endpoint.description}
 								</p>
-								<p className="mt-5 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
-									{t("endpoints.curl")}
-								</p>
-								<pre className="mt-2 overflow-x-auto rounded-compact border border-line-strong bg-code-surface p-4 font-mono text-[12px] leading-6 text-code-text">
+								<p className="mt-5 text-xs text-faint">{t("endpoints.curl")}</p>
+								<pre className="mt-2 overflow-x-auto rounded-compact bg-code-bg p-4 font-mono text-[13px] leading-6 text-code-text">
 									<code>{endpoint.example}</code>
 								</pre>
 							</div>
 						</article>
 					))}
 				</div>
-				<h3 className="mt-8 text-lg font-medium text-text">
+				<h3 className="mt-8 text-base font-medium text-text">
 					{t("endpoints.reportShape")}
 				</h3>
-				<pre className="mt-3 overflow-x-auto rounded-card border border-line-strong bg-code-surface p-4 font-mono text-[12px] leading-6 text-code-text sm:p-5">
+				<pre className="mt-3 overflow-x-auto rounded-card bg-surface p-4 font-mono text-[13px] leading-6 text-code-text sm:p-5">
 					<code>{REPORT_EXAMPLE}</code>
 				</pre>
 			</section>
 
 			<section>
-				<h2 className="text-2xl font-medium tracking-[-0.025em] text-text">
+				<h2 className="font-display text-2xl font-medium tracking-[-0.012em] text-text">
 					{t("headers.title")}
 				</h2>
-				<dl className="mt-6 divide-y divide-line rounded-card border border-line-strong bg-surface px-5 sm:px-6">
+				<dl className="mt-6 divide-y divide-line rounded-card bg-surface px-5 sm:px-6">
 					<div className="grid gap-2 py-5 sm:grid-cols-[15rem_1fr] sm:gap-6">
 						<dt>
-							<code className="font-mono text-sm text-code-text">
+							<code className="font-mono text-sm text-text">
 								X-Maralys-Verified
 							</code>
 						</dt>
@@ -141,7 +139,7 @@ export default async function DevelopersPage({ params }: Props) {
 					</div>
 					<div className="grid gap-2 py-5 sm:grid-cols-[15rem_1fr] sm:gap-6">
 						<dt>
-							<code className="font-mono text-sm text-code-text">
+							<code className="font-mono text-sm text-text">
 								X-Maralys-Removed-Count
 							</code>
 						</dt>
@@ -153,17 +151,17 @@ export default async function DevelopersPage({ params }: Props) {
 			</section>
 
 			<section>
-				<h2 className="text-2xl font-medium tracking-[-0.025em] text-text">
+				<h2 className="font-display text-2xl font-medium tracking-[-0.012em] text-text">
 					{t("errors.title")}
 				</h2>
-				<dl className="mt-6 divide-y divide-line rounded-card border border-line-strong bg-surface px-5 sm:px-6">
+				<dl className="mt-6 divide-y divide-line rounded-card bg-surface px-5 sm:px-6">
 					{errors.map(([code, description]) => (
 						<div
 							className="grid gap-2 py-5 sm:grid-cols-[13rem_1fr] sm:gap-6"
 							key={code}
 						>
 							<dt>
-								<code className="font-mono text-xs text-code-text">{code}</code>
+								<code className="font-mono text-xs text-text">{code}</code>
 							</dt>
 							<dd className="text-sm leading-6 text-muted">{description}</dd>
 						</div>
