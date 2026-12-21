@@ -107,7 +107,7 @@ let tmpDir: string | undefined;
 
 function writeTmp(bytes: Uint8Array, name = "cleaned.pdf"): string {
 	if (!tmpDir) {
-		tmpDir = mkdtempSync(join(tmpdir(), "maralys-pdf-"));
+		tmpDir = mkdtempSync(join(tmpdir(), "nometa-pdf-"));
 	}
 	const p = join(tmpDir, name);
 	writeFileSync(p, bytes);

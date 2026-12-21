@@ -5,7 +5,7 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const nextConfig: NextConfig = {
 	output: "standalone",
-	transpilePackages: ["@maralys/core"],
+	transpilePackages: ["@nometa/core"],
 };
 
 export default withNextIntl(nextConfig);

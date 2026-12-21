@@ -1,4 +1,4 @@
-import { CoreError } from "@maralys/core";
+import { CoreError } from "@nometa/core";
 
 const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 /** Per-key request cap within the sliding window. */
@@ -13,8 +13,7 @@ const CORS_HEADERS = {
 	"Access-Control-Allow-Headers": "Content-Type",
 	"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 	"Access-Control-Allow-Origin": "*",
-	"Access-Control-Expose-Headers":
-		"X-Maralys-Verified, X-Maralys-Removed-Count",
+	"Access-Control-Expose-Headers": "X-NoMeta-Verified, X-NoMeta-Removed-Count",
 };
 
 const FILE_TOO_LARGE_MESSAGE =

@@ -44,14 +44,14 @@ export function localizedMetadata(
 			description,
 			type: "website",
 			url: canonical,
-			siteName: "Maralys Meta",
+			siteName: "NoMeta by vrosk",
 			locale: locale === "ru" ? "ru_RU" : "en_US",
 			images: [
 				{
 					url: ogImage,
 					width: 1200,
 					height: 630,
-					alt: "Maralys Meta — inspect and clean file metadata",
+					alt: "NoMeta by vrosk — inspect and clean file metadata",
 				},
 			],
 		},

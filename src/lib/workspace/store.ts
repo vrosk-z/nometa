@@ -1,4 +1,4 @@
-import type { CleanReceipt, EditableKey, MetadataReport } from "@maralys/core";
+import type { CleanReceipt, EditableKey, MetadataReport } from "@nometa/core";
 import { WorkerPool } from "@/lib/worker/pool";
 
 export type FileStatus =

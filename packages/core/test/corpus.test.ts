@@ -397,7 +397,7 @@ describe.skipIf(!HAS_EXIFTOOL)(
 				const { bytes: cleaned } = await clean(readFixture(f));
 				const tmp = join(
 					tmpdir(),
-					`maralys-oracle-${f.path.replace(/[/\\]/g, "_")}`,
+					`nometa-oracle-${f.path.replace(/[/\\]/g, "_")}`,
 				);
 				tempFiles.push(tmp);
 				writeFileSync(tmp, cleaned);

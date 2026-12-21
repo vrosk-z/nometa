@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { CoreError, clean, edit, inspect } from "@maralys/core";
+import { CoreError, clean, edit, inspect } from "@nometa/core";
 import { zipSync } from "fflate";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 

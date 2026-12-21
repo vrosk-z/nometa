@@ -3,7 +3,7 @@ import type {
 	CleanReceipt,
 	FieldEdit,
 	MetadataReport,
-} from "@maralys/core";
+} from "@nometa/core";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
 
 const MAX_FILE_BYTES = 256 * 1024 * 1024;

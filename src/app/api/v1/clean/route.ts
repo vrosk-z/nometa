@@ -1,4 +1,4 @@
-import { CleanReceiptSchema, clean } from "@maralys/core";
+import { CleanReceiptSchema, clean } from "@nometa/core";
 import {
 	apiErrorResponse,
 	corsHeaders,
@@ -29,8 +29,8 @@ export async function POST(request: Request): Promise<Response> {
 			status: 200,
 			headers: corsHeaders({
 				"Content-Type": file.type || "application/octet-stream",
-				"X-Maralys-Removed-Count": String(receipt.removed.length),
-				"X-Maralys-Verified": String(receipt.verified),
+				"X-NoMeta-Removed-Count": String(receipt.removed.length),
+				"X-NoMeta-Verified": String(receipt.verified),
 			}),
 		});
 	} catch (error) {

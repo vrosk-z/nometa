@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	return localizedMetadata(locale, "/faq", t("title"), t("description"));
 }
 
-const REPO_URL = "https://github.com/vrosk-z/maralys-meta-demo";
+const REPO_URL = "https://github.com/vrosk-z/nometa";
 
 const STACK_TAGS = [
 	"Next.js 16",

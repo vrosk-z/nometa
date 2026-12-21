@@ -1,6 +1,6 @@
 {
 	"Header": {
-		"productName": "Maralys Meta",
+		"productName": "NoMeta",
 		"tool": "Tool",
 		"metadata": "What is metadata?",
 		"faq": "FAQ",
@@ -9,7 +9,7 @@
 		"languageSelector": "Language. Current language: English"
 	},
 	"Footer": {
-		"productName": "Maralys Meta",
+		"productName": "NoMeta by vrosk",
 		"tagline": "Files never leave your browser.",
 		"portfolio": "Portfolio",
 		"github": "GitHub",
@@ -238,24 +238,24 @@
 	},
 	"Metadata": {
 		"home": {
-			"title": "Maralys Meta — see and remove file metadata",
+			"title": "NoMeta by vrosk — see and remove file metadata",
 			"description": "Inspect and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files locally in your browser."
 		},
 		"exif": {
-			"title": "What is EXIF metadata? — Maralys Meta",
+			"title": "What is EXIF metadata? — NoMeta",
 			"description": "Learn what EXIF metadata contains, why photo metadata can expose private details, and how to remove it locally."
 		},
 		"fileMetadata": {
-			"title": "What is file metadata? — Maralys Meta",
+			"title": "What is file metadata? — NoMeta",
 			"description": "Learn what images, documents, and PDFs can reveal through hidden metadata and how to clean files before sharing."
 		},
 		"faq": {
-			"title": "Metadata cleaner FAQ — Maralys Meta",
+			"title": "Metadata cleaner FAQ — NoMeta",
 			"description": "Answers about local file processing, supported formats, metadata removal, verification, pricing, and API access."
 		},
 		"developers": {
-			"title": "Maralys Meta API — developer documentation",
-			"description": "Inspect and clean file metadata through the Maralys Meta REST demo API, with curl examples, limits, headers, and error codes."
+			"title": "NoMeta API — developer documentation",
+			"description": "Inspect and clean file metadata through the NoMeta REST demo API, with curl examples, limits, headers, and error codes."
 		}
 	},
 	"ExifPage": {
@@ -273,8 +273,8 @@
 				"p2": "The risk depends on context. A timestamp on a public event photo may be harmless; the same timestamp in a private document trail may matter. The useful habit is to inspect before sharing instead of assuming that visible pixels are the whole file."
 			},
 			"remove": {
-				"title": "How Maralys Meta removes EXIF",
-				"p1": "Maralys Meta reads the file locally in your browser, lists supported metadata with plain-language consequences, and creates a cleaned copy. The original is not uploaded. Cleaning removes privacy fields without re-encoding image pixels, while retaining rendering data such as orientation or color profiles when it is needed to display the image correctly.",
+				"title": "How NoMeta removes EXIF",
+				"p1": "NoMeta reads the file locally in your browser, lists supported metadata with plain-language consequences, and creates a cleaned copy. The original is not uploaded. Cleaning removes privacy fields without re-encoding image pixels, while retaining rendering data such as orientation or color profiles when it is needed to display the image correctly.",
 				"p2": "After cleaning, the tool scans the output again. A verified receipt means no supported privacy metadata remains under the current cleaning policy; it is a precise claim rather than a promise that no unknown byte can ever exist."
 			}
 		},
@@ -283,11 +283,11 @@
 			"q1": "Does every photo contain EXIF metadata?",
 			"a1": "No. Cameras commonly add it, but screenshots, exported graphics, and files processed by some platforms may contain little or none.",
 			"q2": "Can EXIF reveal my exact location?",
-			"a2": "Yes, if GPS tagging was enabled and the coordinates remain in the shared file. Maralys Meta displays detected coordinates before cleaning.",
+			"a2": "Yes, if GPS tagging was enabled and the coordinates remain in the shared file. NoMeta displays detected coordinates before cleaning.",
 			"q3": "Does renaming a photo remove EXIF?",
 			"a3": "No. Renaming changes the filename, not the metadata stored inside the file.",
 			"q4": "Does cleaning reduce image quality?",
-			"a4": "For supported image formats, Maralys Meta removes metadata at the container level without re-encoding the pixels."
+			"a4": "For supported image formats, NoMeta removes metadata at the container level without re-encoding the pixels."
 		}
 	},
 	"FileMetadataPage": {
@@ -308,14 +308,14 @@
 			},
 			"sharing": {
 				"title": "Sharing the file shares the context",
-				"body": "Attaching a file can expose more than copying its visible text or image. The safe approach is to inspect the actual file, understand which fields affect privacy and which preserve rendering or provenance, then create a cleaned copy. Read more about EXIF in photos or open Maralys Meta to inspect a file locally."
+				"body": "Attaching a file can expose more than copying its visible text or image. The safe approach is to inspect the actual file, understand which fields affect privacy and which preserve rendering or provenance, then create a cleaned copy. Read more about EXIF in photos or open NoMeta to inspect a file locally."
 			}
 		},
 		"exifLink": "Read the EXIF guide",
 		"toolLink": "Inspect a file locally"
 	},
 	"DevelopersPage": {
-		"title": "Maralys Meta API",
+		"title": "NoMeta API",
 		"lead": "The same core that powers the browser tool is available as a REST API for automation and integration. Files are processed in memory and never stored.",
 		"limits": {
 			"title": "Honest limits",
@@ -346,16 +346,16 @@
 	},
 	"FaqPage": {
 		"title": "Frequently asked questions",
-		"lead": "How local processing, cleaning, and verification work in Maralys Meta.",
+		"lead": "How local processing, cleaning, and verification work in NoMeta.",
 		"about": {
 			"title": "What this is",
-			"body": "Maralys Meta is an earlier open-source demo built with AI assistance. It inspects, edits, and cleans metadata in JPEG, PNG, WebP, PDF, and DOCX files inside browser Web Workers, then re-scans the cleaned copy to verify the result. GPS coordinates are plotted on bundled offline Natural Earth and GeoNames data without external requests. The same isomorphic @maralys/core package powers the demo REST API.",
+			"body": "NoMeta is an earlier open-source demo built with AI assistance. It inspects, edits, and cleans metadata in JPEG, PNG, WebP, PDF, and DOCX files inside browser Web Workers, then re-scans the cleaned copy to verify the result. GPS coordinates are plotted on bundled offline Natural Earth and GeoNames data without external requests. The same isomorphic @nometa/core package powers the demo REST API.",
 			"license": "MIT · source code & demo limits",
-			"github": "github.com/vrosk-z/maralys-meta-demo"
+			"github": "github.com/vrosk-z/nometa"
 		},
 		"questions": {
 			"q1": "Does my file leave my browser?",
-			"a1": "No. Inspection and cleaning run in Web Workers in your browser. The file bytes are not uploaded to Maralys Meta.",
+			"a1": "No. Inspection and cleaning run in Web Workers in your browser. The file bytes are not uploaded to NoMeta.",
 			"q2": "What file types are supported?",
 			"a2": "The current tool supports JPEG, PNG, WebP, PDF, and DOCX files. Formats are detected from file contents rather than the filename extension.",
 			"q3": "What metadata is removed?",
@@ -369,7 +369,7 @@
 			"q7": "Can I use the API?",
 			"a7": "Yes. The public demo REST API supports single files up to 4 MB and 20 requests per minute per IP. See the Developers page for endpoints and examples.",
 			"q8": "Does cleaning change the original file?",
-			"a8": "No. Maralys Meta creates a separate cleaned copy for download. Your original file is not modified."
+			"a8": "No. NoMeta creates a separate cleaned copy for download. Your original file is not modified."
 		},
 		"cta": "Inspect your file"
 	}

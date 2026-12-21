@@ -11,7 +11,7 @@ RUN npm ci
 
 # Copy the rest of the source and build. `output: "standalone"` emits a
 # self-contained server at .next/standalone that already bundles the
-# transpiled @maralys/core workspace package and the next-intl proxy.
+# transpiled @nometa/core workspace package and the next-intl proxy.
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build

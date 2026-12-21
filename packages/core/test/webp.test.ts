@@ -458,7 +458,7 @@ describe.skipIf(!HAS_EXIFTOOL)(
 		for (const f of FIXTURES) {
 			it(f.name, async () => {
 				const { bytes: cleaned } = await cleanWebp(readFixture(f.name));
-				const tmp = join(tmpdir(), `maralys-webp-oracle-${f.name}`);
+				const tmp = join(tmpdir(), `nometa-webp-oracle-${f.name}`);
 				tempFiles.push(tmp);
 				writeFileSync(tmp, cleaned);
 

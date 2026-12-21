@@ -1,4 +1,4 @@
-# Maralys Meta
+# NoMeta by vrosk
 
 Inspect, edit, and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files in the browser. Files are parsed in Web Workers and never uploaded to a server. Every cleaned file produces a before/after diff receipt backed by a re-scan of the cleaned bytes.
 
@@ -8,12 +8,12 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/media/landing-en-dark.png" alt="Maralys Meta workspace in English (dark theme)"><br><sub>EN · Dark</sub></td>
-<td width="50%" valign="top"><img src="docs/media/landing-en-light.png" alt="Maralys Meta workspace in English (light theme)"><br><sub>EN · Light</sub></td>
+<td width="50%" valign="top"><img src="docs/media/landing-en-dark.png" alt="NoMeta workspace in English (dark theme)"><br><sub>EN · Dark</sub></td>
+<td width="50%" valign="top"><img src="docs/media/landing-en-light.png" alt="NoMeta workspace in English (light theme)"><br><sub>EN · Light</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/media/landing-ru-dark.png" alt="Maralys Meta workspace in Russian (dark theme)"><br><sub>RU · Dark</sub></td>
-<td width="50%" valign="top"><img src="docs/media/landing-ru-light.png" alt="Maralys Meta workspace in Russian (light theme)"><br><sub>RU · Light</sub></td>
+<td width="50%" valign="top"><img src="docs/media/landing-ru-dark.png" alt="NoMeta workspace in Russian (dark theme)"><br><sub>RU · Dark</sub></td>
+<td width="50%" valign="top"><img src="docs/media/landing-ru-light.png" alt="NoMeta workspace in Russian (light theme)"><br><sub>RU · Light</sub></td>
 </tr>
 </table>
 
@@ -34,7 +34,7 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 - Before/after diff receipt verified by re-scanning cleaned output bytes
 - Lossless cleaning for JPEG, PNG, and WebP; content-preserving rewrite for PDF; OPC repack for DOCX
 - EN and RU localization, dark and light themes
-- Stateless REST API (`/api/v1/inspect` and `/api/v1/clean`) powered by `@maralys/core`
+- Stateless REST API (`/api/v1/inspect` and `/api/v1/clean`) powered by `@nometa/core`
 
 ## Supported formats
 
@@ -51,12 +51,12 @@ Format detection checks magic bytes rather than extensions or MIME types. Unlist
 ## Run with Docker or Podman
 
 ```bash
-git clone https://github.com/vrosk-z/maralys-meta-demo.git
-cd maralys-meta-demo
+git clone https://github.com/vrosk-z/nometa.git
+cd nometa
 docker compose up -d --build
 ```
 
-The Dockerfile uses fully-qualified `docker.io/library/node:26-alpine` so it builds cleanly in both Docker and Podman. By default Compose binds `127.0.0.1:4175` to container port `3000`, runs as the unprivileged `nextjs` user with a read-only root filesystem, drops all Linux capabilities, and mounts no host volumes. Override the port with `MARALYS_PORT=8080 docker compose up -d --build`.
+The Dockerfile uses fully-qualified `docker.io/library/node:26-alpine` so it builds cleanly in both Docker and Podman. By default Compose binds `127.0.0.1:4175` to container port `3000`, runs as the unprivileged `nextjs` user with a read-only root filesystem, drops all Linux capabilities, and mounts no host volumes. Override the port with `NOMETA_PORT=8080 docker compose up -d --build`.
 
 Put Caddy or Nginx with HTTPS in front of `127.0.0.1:4175`.
 
@@ -71,31 +71,31 @@ docker compose build --pull && docker compose up -d
 Requires Node.js 26 and npm:
 
 ```bash
-sudo useradd --system --home /opt/maralys-meta-demo --shell /usr/sbin/nologin maralys
-sudo mkdir -p /opt/maralys-meta-demo
-sudo chown maralys:maralys /opt/maralys-meta-demo
-sudo -u maralys git clone https://github.com/vrosk-z/maralys-meta-demo.git /opt/maralys-meta-demo
-cd /opt/maralys-meta-demo
-sudo -u maralys npm ci
-sudo -u maralys npm run build
-sudo -u maralys cp -r public .next/standalone/public
-sudo -u maralys cp -r .next/static .next/standalone/.next/static
+sudo useradd --system --home /opt/nometa --shell /usr/sbin/nologin nometa
+sudo mkdir -p /opt/nometa
+sudo chown nometa:nometa /opt/nometa
+sudo -u nometa git clone https://github.com/vrosk-z/nometa.git /opt/nometa
+cd /opt/nometa
+sudo -u nometa npm ci
+sudo -u nometa npm run build
+sudo -u nometa cp -r public .next/standalone/public
+sudo -u nometa cp -r .next/static .next/standalone/.next/static
 ```
 
 Because `next.config.ts` uses `output: "standalone"`, run `.next/standalone/server.js` directly with `node` rather than `next start`.
 
-Create `/etc/systemd/system/maralys-meta-demo.service`:
+Create `/etc/systemd/system/nometa.service`:
 
 ```ini
 [Unit]
-Description=Maralys Meta Demo
+Description=NoMeta Demo
 After=network.target
 
 [Service]
 Type=simple
-User=maralys
-Group=maralys
-WorkingDirectory=/opt/maralys-meta-demo/.next/standalone
+User=nometa
+Group=nometa
+WorkingDirectory=/opt/nometa/.next/standalone
 Environment=NODE_ENV=production
 Environment=NEXT_TELEMETRY_DISABLED=1
 Environment=HOSTNAME=127.0.0.1
@@ -115,7 +115,7 @@ Enable and verify:
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now maralys-meta-demo
+sudo systemctl enable --now nometa
 curl -fsS http://127.0.0.1:4175/en >/dev/null
 ```
 
@@ -141,7 +141,7 @@ curl -X POST http://localhost:3000/api/v1/inspect -F file=@photo.jpg
 curl -X POST http://localhost:3000/api/v1/clean -F file=@photo.jpg -o photo-clean.jpg
 ```
 
-Response headers on `/clean`: `X-Maralys-Verified` (`true`/`false`) and `X-Maralys-Removed-Count`. Default limits in `src/app/api/v1/_shared.ts`: 4 MB max request body (`413`), 20 req/min per IP and 60 req/min global (`429`). Endpoint docs live at `/en/developers` and `/ru/developers` (linked as `API` in the header).
+Response headers on `/clean`: `X-NoMeta-Verified` (`true`/`false`) and `X-NoMeta-Removed-Count`. Default limits in `src/app/api/v1/_shared.ts`: 4 MB max request body (`413`), 20 req/min per IP and 60 req/min global (`429`). Endpoint docs live at `/en/developers` and `/ru/developers` (linked as `API` in the header).
 
 ## Architecture
 
@@ -149,7 +149,7 @@ Response headers on `/clean`: `X-Maralys-Verified` (`true`/`false`) and `X-Maral
 browser (Web Worker pool)        REST (src/app/api/v1/{inspect,clean})
            \                        /
             v                      v
-         @maralys/core  (packages/core)
+         @nometa/core  (packages/core)
   jpeg | png | webp | pdf | docx (magic-byte dispatch)
   inspect() / clean() / edit() + verification re-scan
                    |
@@ -168,7 +168,7 @@ npm test
 ```
 
 Latest verified run (without optional `exiftool`, `qpdf`, or external camera fixtures):
-- `@maralys/core`: `153 passed, 57 skipped` (210 total)
+- `@nometa/core`: `153 passed, 57 skipped` (210 total)
 - `test/api`: `19 passed`
 
 Optional real-camera fixtures can be downloaded with `packages/core/test/fixtures/fetch-external.sh` (not committed). When `exiftool` and `qpdf` are installed, oracle suites cross-check cleaned outputs against both tools.

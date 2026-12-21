@@ -3,7 +3,7 @@ import type {
 	CleanReceipt,
 	FieldEdit,
 	MetadataReport,
-} from "@maralys/core";
+} from "@nometa/core";
 
 export type WorkerRequest =
 	| { kind: "inspect"; id: string; file: File }

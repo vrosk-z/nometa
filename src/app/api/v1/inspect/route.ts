@@ -1,4 +1,4 @@
-import { inspect, MetadataReportSchema } from "@maralys/core";
+import { inspect, MetadataReportSchema } from "@nometa/core";
 import {
 	apiErrorResponse,
 	corsHeaders,

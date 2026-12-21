@@ -1,12 +1,12 @@
 services:
-  maralys-meta:
+  nometa:
     build:
       context: .
       dockerfile: Dockerfile
-    image: maralys-meta:local
+    image: nometa:local
     ports:
       # Bind to loopback only; terminate TLS in Caddy or Nginx.
-      - "127.0.0.1:${MARALYS_PORT:-4175}:3000"
+      - "127.0.0.1:${NOMETA_PORT:-4175}:3000"
     environment:
       NODE_ENV: production
     read_only: true

@@ -76,7 +76,7 @@ export default async function DevelopersPage({ params }: Props) {
 					<p className="mt-3">{t("limits.reset")}</p>
 					<p className="mt-3">{t("limits.single")}</p>
 					<a
-						href="https://github.com/vrosk-z/maralys-meta-demo"
+						href="https://github.com/vrosk-z/nometa"
 						className="mt-5 inline-flex rounded-small font-medium text-accent underline decoration-accent-soft underline-offset-4 hover:decoration-accent"
 					>
 						{t("limits.selfHost")}
@@ -130,7 +130,7 @@ export default async function DevelopersPage({ params }: Props) {
 					<div className="grid gap-2 py-5 sm:grid-cols-[15rem_1fr] sm:gap-6">
 						<dt>
 							<code className="font-mono text-sm text-text">
-								X-Maralys-Verified
+								X-NoMeta-Verified
 							</code>
 						</dt>
 						<dd className="text-sm leading-6 text-muted">
@@ -140,7 +140,7 @@ export default async function DevelopersPage({ params }: Props) {
 					<div className="grid gap-2 py-5 sm:grid-cols-[15rem_1fr] sm:gap-6">
 						<dt>
 							<code className="font-mono text-sm text-text">
-								X-Maralys-Removed-Count
+								X-NoMeta-Removed-Count
 							</code>
 						</dt>
 						<dd className="text-sm leading-6 text-muted">

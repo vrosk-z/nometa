@@ -1,5 +1,5 @@
 {
-	"name": "maralys-meta",
+	"name": "nometa",
 	"version": "0.1.0",
 	"private": true,
 	"workspaces": [
@@ -10,7 +10,7 @@
 		"build": "next build",
 		"start": "next start",
 		"start:docker": "docker compose up --build",
-		"test": "npm -w @maralys/core run test && vitest run",
+		"test": "npm -w @nometa/core run test && vitest run",
 		"typecheck": "tsc --noEmit && tsc -p packages/core --noEmit",
 		"lint": "biome check .",
 		"format": "biome format --write ."

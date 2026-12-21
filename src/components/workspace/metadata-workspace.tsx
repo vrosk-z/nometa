@@ -10,7 +10,7 @@ import type {
 	MetadataReport,
 	RawTag,
 	Severity,
-} from "@maralys/core";
+} from "@nometa/core";
 import {
 	AlertCircle,
 	Check,
@@ -1256,7 +1256,7 @@ export function MetadataWorkspace() {
 					bytes: item.outputBytes,
 				})),
 			);
-			downloadBytes(bytes, "maralys-cleaned.zip", "application/zip");
+			downloadBytes(bytes, "nometa-cleaned.zip", "application/zip");
 		} catch {
 			setWorkspaceNotice(t("errors.zip"));
 		}

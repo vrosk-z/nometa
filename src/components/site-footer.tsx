@@ -23,7 +23,7 @@ export async function SiteFooter() {
 						{t("portfolio")}
 					</a>
 					<a
-						href="https://github.com/vrosk-z/maralys-meta-demo"
+						href="https://github.com/vrosk-z/nometa"
 						target="_blank"
 						rel="noopener noreferrer"
 						className="text-muted transition-colors hover:text-text"

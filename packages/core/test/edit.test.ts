@@ -22,7 +22,7 @@ const HAS_EXIFTOOL = existsSync(EXIFTOOL);
 function exiftoolJson(bytes: Uint8Array, ext: string): Record<string, unknown> {
 	const p = join(
 		tmpdir(),
-		`maralys-edit-${process.pid}-${Math.random()}.${ext}`,
+		`nometa-edit-${process.pid}-${Math.random()}.${ext}`,
 	);
 	try {
 		writeFileSync(p, bytes);
