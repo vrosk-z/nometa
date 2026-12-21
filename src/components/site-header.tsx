@@ -110,7 +110,14 @@ export function SiteHeader() {
 								key={loc}
 								type="button"
 								aria-pressed={locale === loc}
-								onClick={() => router.replace(pathname, { locale: loc })}
+								onClick={() => {
+									const search = window.location.search;
+									const hash = window.location.hash;
+									router.replace(`${pathname}${search}${hash}`, {
+										locale: loc,
+										scroll: false,
+									});
+								}}
 								className={`cursor-pointer border-b-[1.5px] px-0.5 py-1 font-mono text-xs uppercase ${
 									locale === loc
 										? "border-accent text-text"

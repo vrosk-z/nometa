@@ -6,9 +6,16 @@ Earlier demo built with AI assistance, UI refreshed with the Warm Atelier design
 
 Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 
-![Workspace: drop files to inspect (dark theme)](docs/media/landing-dark.png)
-
-![Workspace: drop files to inspect (light theme)](docs/media/landing-light.png)
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/landing-en-dark.png" alt="Maralys Meta workspace in English (dark theme)"><br><sub>EN · Dark</sub></td>
+<td width="50%" valign="top"><img src="docs/media/landing-en-light.png" alt="Maralys Meta workspace in English (light theme)"><br><sub>EN · Light</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/landing-ru-dark.png" alt="Maralys Meta workspace in Russian (dark theme)"><br><sub>RU · Dark</sub></td>
+<td width="50%" valign="top"><img src="docs/media/landing-ru-light.png" alt="Maralys Meta workspace in Russian (light theme)"><br><sub>RU · Light</sub></td>
+</tr>
+</table>
 
 <table>
 <tr>
