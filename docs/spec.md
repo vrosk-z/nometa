@@ -269,7 +269,7 @@ nearest-neighbor lookup.
 - [x] Idea chosen, competitor analysis done (2026-07-19)
 - [x] Next.js scaffold on Arch (~/maralys-meta), git baseline
 - [x] Library research → packages pinned (see Technical decisions)
-- [x] Design tokens from paste/share.maralys.com → docs/design.md
+- [x] Initial design tokens extracted from paste/share.maralys.com (later replaced by Warm Atelier; old docs/design.md removed)
 - [x] Cross-model architecture review (GPT-5.6, 2026-07-19): verdict "ship
       with changes" — sanitization policy added, PDF procedure fixed, v1
       narrowed to 5 formats, REST reduced to honest demo, verification

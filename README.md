@@ -6,7 +6,9 @@ Earlier demo built with AI assistance, UI refreshed with the Warm Atelier design
 
 Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 
-![Workspace: drop files to inspect](docs/media/landing-dark.png)
+![Workspace: drop files to inspect (dark theme)](docs/media/landing-dark.png)
+
+![Workspace: drop files to inspect (light theme)](docs/media/landing-light.png)
 
 <table>
 <tr>
