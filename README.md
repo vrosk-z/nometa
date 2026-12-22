@@ -1,8 +1,8 @@
-# NoMeta by vrosk
+# nometa
 
-Inspect, edit, and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files in the browser. Files are parsed in Web Workers and never uploaded to a server. Every cleaned file produces a before/after diff receipt backed by a re-scan of the cleaned bytes.
+Inspect, edit, and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files in the browser. Files run inside Web Workers and never leave the device. Every cleaned file produces a before/after diff receipt backed by a re-scan of the cleaned bytes.
 
-Earlier demo built with AI assistance, UI refreshed with the Warm Atelier design system (borderless tonal surfaces, soft-square radii, local `@fontsource` fonts). Published under MIT.
+Earlier demo built with AI assistance, UI refreshed. Published under MIT.
 
 Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 
@@ -28,13 +28,12 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 ## Features
 
 - Single-file or batch drag-and-drop workspace; batch results download as one ZIP
-- Plain-language risk explanations alongside a raw tag list
-- Offline GPS map built from bundled Natural Earth outlines and a GeoNames subset (zero external tile or geocoding requests)
-- Inline metadata editor for author, copyright, description, timestamps, GPS, and document title/subject/keywords
-- Before/after diff receipt verified by re-scanning cleaned output bytes
-- Lossless cleaning for JPEG, PNG, and WebP; content-preserving rewrite for PDF; OPC repack for DOCX
-- EN and RU localization, dark and light themes
-- Stateless REST API (`/api/v1/inspect` and `/api/v1/clean`) powered by `@nometa/core`
+- Plain-language risk explanations alongside the raw tag list
+- Offline GPS map built from bundled Natural Earth outlines and a GeoNames subset (no external tile or geocoding requests)
+- Inline editor for author, copyright, description, timestamps, GPS, and document title/subject/keywords
+- Before/after diff receipt verified by re-scanning the cleaned bytes
+- Stateless REST API (`/api/v1/inspect`, `/api/v1/clean`) powered by `@nometa/core`
+- i18n `ru/en`, theme `light/dark`
 
 ## Supported formats
 
@@ -46,102 +45,7 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 | PDF | yes | yes | content-preserving | Info dict and catalog XMP; encrypted rejected, signatures surfaced |
 | DOCX | yes | yes | lossless | OPC repack; comment/revision authors opt-in |
 
-Format detection checks magic bytes rather than extensions or MIME types. Unlisted formats (including HEIC) are rejected.
-
-## Run with Docker or Podman
-
-```bash
-git clone https://github.com/vrosk-z/nometa.git
-cd nometa
-docker compose up -d --build
-```
-
-The Dockerfile uses fully-qualified `docker.io/library/node:26-alpine` so it builds cleanly in both Docker and Podman. By default Compose binds `127.0.0.1:4175` to container port `3000`, runs as the unprivileged `nextjs` user with a read-only root filesystem, drops all Linux capabilities, and mounts no host volumes. Override the port with `NOMETA_PORT=8080 docker compose up -d --build`.
-
-Put Caddy or Nginx with HTTPS in front of `127.0.0.1:4175`.
-
-Rebuild after base image or dependency updates:
-
-```bash
-docker compose build --pull && docker compose up -d
-```
-
-## Run on Debian (without Docker)
-
-Requires Node.js 26 and npm:
-
-```bash
-sudo useradd --system --home /opt/nometa --shell /usr/sbin/nologin nometa
-sudo mkdir -p /opt/nometa
-sudo chown nometa:nometa /opt/nometa
-sudo -u nometa git clone https://github.com/vrosk-z/nometa.git /opt/nometa
-cd /opt/nometa
-sudo -u nometa npm ci
-sudo -u nometa npm run build
-sudo -u nometa cp -r public .next/standalone/public
-sudo -u nometa cp -r .next/static .next/standalone/.next/static
-```
-
-Because `next.config.ts` uses `output: "standalone"`, run `.next/standalone/server.js` directly with `node` rather than `next start`.
-
-Create `/etc/systemd/system/nometa.service`:
-
-```ini
-[Unit]
-Description=NoMeta Demo
-After=network.target
-
-[Service]
-Type=simple
-User=nometa
-Group=nometa
-WorkingDirectory=/opt/nometa/.next/standalone
-Environment=NODE_ENV=production
-Environment=NEXT_TELEMETRY_DISABLED=1
-Environment=HOSTNAME=127.0.0.1
-Environment=PORT=4175
-ExecStart=/usr/bin/node server.js
-Restart=on-failure
-RestartSec=3
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectSystem=strict
-
-[Install]
-WantedBy=multi-user.target
-```
-
-Enable and verify:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now nometa
-curl -fsS http://127.0.0.1:4175/en >/dev/null
-```
-
-Proxy `127.0.0.1:4175` through Caddy or Nginx with HTTPS.
-
-## Local development
-
-Verified on Node 26:
-
-```bash
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000` (redirects to `/en` or `/ru`).
-
-## REST API
-
-Files are processed in memory and never stored:
-
-```bash
-curl -X POST http://localhost:3000/api/v1/inspect -F file=@photo.jpg
-curl -X POST http://localhost:3000/api/v1/clean -F file=@photo.jpg -o photo-clean.jpg
-```
-
-Response headers on `/clean`: `X-NoMeta-Verified` (`true`/`false`) and `X-NoMeta-Removed-Count`. Default limits in `src/app/api/v1/_shared.ts`: 4 MB max request body (`413`), 20 req/min per IP and 60 req/min global (`429`). Endpoint docs live at `/en/developers` and `/ru/developers` (linked as `API` in the header).
+Format detection inspects magic bytes rather than extensions or MIME types. Unlisted formats (including HEIC) are rejected.
 
 ## Architecture
 
@@ -157,9 +61,41 @@ browser (Web Worker pool)        REST (src/app/api/v1/{inspect,clean})
   MetadataReport / CleanReceipt (versioned Zod schemas)
 ```
 
-`packages/core` has no DOM or Next.js imports. Full design notes: [docs/spec.md](docs/spec.md).
+Stack: TypeScript, Next.js 16, React 19, Web Workers, Zod, Docker. `packages/core` has no DOM or Next.js imports. Design notes: [docs/spec.md](docs/spec.md).
 
-## Checks and tests
+## Run
+
+### Local development
+
+Requires Node.js 26 and npm:
+
+```bash
+npm install
+npm run dev   # http://localhost:3000 (redirects to /en or /ru)
+```
+
+### Docker or Podman
+
+```bash
+docker compose up -d --build
+```
+
+Uses `docker.io/library/node:26-alpine`, binds `127.0.0.1:4175` to container port `3000`, runs read-only as the unprivileged `nextjs` user with dropped capabilities and no host volumes. Override the host port with `NOMETA_PORT=8080 docker compose up -d --build`. Terminate HTTPS in Caddy or Nginx in front of `127.0.0.1:4175`.
+
+For standalone deployment without containers, run `npm ci && npm run build`, copy `public/` and `.next/static/` into `.next/standalone/`, and start `node .next/standalone/server.js`.
+
+## REST API
+
+Files are processed in memory and never stored:
+
+```bash
+curl -X POST http://localhost:3000/api/v1/inspect -F file=@photo.jpg
+curl -X POST http://localhost:3000/api/v1/clean -F file=@photo.jpg -o photo-clean.jpg
+```
+
+`/clean` returns `X-NoMeta-Verified` (`true`/`false`) and `X-NoMeta-Removed-Count`. Default limits in `src/app/api/v1/_shared.ts`: 4 MB max request body (`413`), 20 req/min per IP and 60 req/min global (`429`). API docs live at `/en/developers` and `/ru/developers`.
+
+## Checks
 
 ```bash
 npm run typecheck
@@ -167,21 +103,17 @@ npm run lint
 npm test
 ```
 
-Latest verified run (without optional `exiftool`, `qpdf`, or external camera fixtures):
-- `@nometa/core`: `153 passed, 57 skipped` (210 total)
-- `test/api`: `19 passed`
-
-Optional real-camera fixtures can be downloaded with `packages/core/test/fixtures/fetch-external.sh` (not committed). When `exiftool` and `qpdf` are installed, oracle suites cross-check cleaned outputs against both tools.
+Optional real-camera fixtures can be downloaded with `packages/core/test/fixtures/fetch-external.sh` (not committed). When `exiftool` and `qpdf` are installed locally, oracle suites cross-check cleaned outputs against both tools; otherwise those cases skip.
 
 ## Limitations
 
 - HEIC and unlisted formats are rejected.
-- PDF cleaning rewrites the file while keeping pages intact; it invalidates digital signatures (surfaced in the report). Encrypted PDFs are rejected. Metadata inside attachments and embedded images is out of scope.
+- PDF cleaning rewrites the file while keeping pages intact and invalidates digital signatures (surfaced in the report). Encrypted PDFs are rejected. Metadata inside attachments and embedded images is out of scope.
 - DOCX author blanking does not remove accepted revision text from the document body.
-- Minimal EXIF orientation stubs and ICC profiles are kept so images render correctly; both are disclosed in the receipt.
+- Minimal EXIF orientation stubs and ICC profiles are kept so images render properly; both are reported in the receipt.
 
-## Author, contacts, and license
+## Links and license
 
-Contacts and other projects are on the [GitHub profile](https://github.com/vrosk-z) and [portfolio](https://vrosk-z.github.io/). Licensed under [MIT](LICENSE).
+Profile: [github.com/vrosk-z](https://github.com/vrosk-z) | Portfolio: [vrosk-z.github.io](https://vrosk-z.github.io/) | License: [MIT](LICENSE).
 
-Bundled data: GeoNames subset ([GeoNames](https://www.geonames.org/), CC BY 4.0), Natural Earth outlines ([Natural Earth](https://www.naturalearthdata.com/), public domain). Metadata parsing uses [ExifReader](https://github.com/mattiasw/ExifReader) (MPL-2.0).
+Bundled data: GeoNames subset ([GeoNames](https://www.geonames.org/), CC BY 4.0), Natural Earth outlines ([Natural Earth](https://www.naturalearthdata.com/), public domain). Parsing uses [ExifReader](https://github.com/mattiasw/ExifReader) (MPL-2.0).

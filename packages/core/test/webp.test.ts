@@ -397,7 +397,7 @@ describe("webp malformed input", () => {
  *                           version, canvas/animation flags, etc.)
  *   - Composite:*           exiftool-derived (ImageSize, Megapixels). Composite
  *                           GPS keys are denied by the explicit GPS rule below.
- *   - ICC_Profile:*         colour profile — retained by policy
+ *   - ICC_Profile:*         colour profile: retained by policy
  * EXIF, XMP, and any GPS-bearing key are denied by construction.
  *
  * webpmux/dwebp are not installed on the host, so this exiftool oracle is the
@@ -438,7 +438,7 @@ function oracleAllows(key: string): boolean {
 
 if (!HAS_EXIFTOOL) {
 	console.warn(
-		`[oracle] exiftool not found at ${EXIFTOOL} — skipping the ExifTool oracle suite`,
+		`[oracle] exiftool not found at ${EXIFTOOL}: skipping the ExifTool oracle suite`,
 	);
 }
 

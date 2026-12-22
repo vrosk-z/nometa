@@ -238,23 +238,23 @@
 	},
 	"Metadata": {
 		"home": {
-			"title": "NoMeta by vrosk — see and remove file metadata",
+			"title": "NoMeta by vrosk | see and remove file metadata",
 			"description": "Inspect and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files locally in your browser."
 		},
 		"exif": {
-			"title": "What is EXIF metadata? — NoMeta",
+			"title": "What is EXIF metadata? | NoMeta",
 			"description": "Learn what EXIF metadata contains, why photo metadata can expose private details, and how to remove it locally."
 		},
 		"fileMetadata": {
-			"title": "What is file metadata? — NoMeta",
+			"title": "What is file metadata? | NoMeta",
 			"description": "Learn what images, documents, and PDFs can reveal through hidden metadata and how to clean files before sharing."
 		},
 		"faq": {
-			"title": "Metadata cleaner FAQ — NoMeta",
+			"title": "Metadata cleaner FAQ | NoMeta",
 			"description": "Answers about local file processing, supported formats, metadata removal, verification, pricing, and API access."
 		},
 		"developers": {
-			"title": "NoMeta API — developer documentation",
+			"title": "NoMeta API | developer documentation",
 			"description": "Inspect and clean file metadata through the NoMeta REST demo API, with curl examples, limits, headers, and error codes."
 		}
 	},

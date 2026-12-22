@@ -49,7 +49,7 @@ function buildExifChunk(tiff: Uint8Array): Uint8Array {
 
 /**
  * Edit a PNG: run the lossless strip, then insert an eXIf chunk (raw TIFF, no
- * "Exif\0\0" prefix — the PNG eXIf spec stores the TIFF stream directly) right
+ * "Exif\0\0" prefix: the PNG eXIf spec stores the TIFF stream directly) right
  * after IHDR. IDAT and all rendering chunks are copied byte-for-byte.
  */
 export function writePng(

@@ -24,7 +24,7 @@ function jpegFixture(): Uint8Array<ArrayBuffer> {
 	);
 	const raw = readFileSync(fileURLToPath(url));
 	// `Buffer`/`readFileSync` are typed as `Uint8Array<ArrayBufferLike>`, but
-	// `File`'s `BlobPart` requires the stricter `Uint8Array<ArrayBuffer>` —
+	// `File`'s `BlobPart` requires the stricter `Uint8Array<ArrayBuffer>`:
 	// copy into a fresh, plain ArrayBuffer-backed array to satisfy it. The
 	// explicit generic here matters: a bare `Uint8Array` return annotation
 	// would widen back to the `ArrayBufferLike` default and lose the fix.
@@ -140,7 +140,7 @@ describe.each(ROUTES)("$name route", ({ mod }) => {
 	it("POST with an actually oversized body (no honest Content-Length) returns 413", async () => {
 		// readBoundedBody() aborts the stream mid-read as soon as the running
 		// byte count crosses the cap, before multipartFile() ever hands the
-		// bytes to formData() for parsing — so the body doesn't need to be
+		// bytes to formData() for parsing: so the body doesn't need to be
 		// valid multipart content, just longer than the cap. That also sidesteps
 		// a real Node/undici race: cancelling the reader on a `FormData`-backed
 		// Request body (whose multipart encoding is produced by an async

@@ -84,7 +84,7 @@ export function writeJpeg(
 
 	// Receipt: keep the strip's removed list and its rendering retains (ICC,
 	// orientation), append the user-edit retains. Drop the strip's synthetic
-	// orientation retain if present — the written APP1 supersedes the stub, but
+	// orientation retain if present: the written APP1 supersedes the stub, but
 	// orientation is still preserved, so re-add a single clean rendering entry.
 	const retained: RetainedEntry[] = stripped.retained.filter(
 		(e) => e.key !== "orientation",

@@ -10,7 +10,7 @@ function fixture(rel: string): Uint8Array {
 	);
 }
 
-describe("buildAllTags — real fixture", () => {
+describe("buildAllTags: real fixture", () => {
 	it("surfaces every expected group and a known structural tag, but never Thumbnail", async () => {
 		const report = await inspect(fixture("jpeg/generated/everything.jpg"));
 		expect(report.allTags).toBeDefined();
@@ -38,7 +38,7 @@ describe("buildAllTags — real fixture", () => {
 	});
 });
 
-describe("buildAllTags — synthetic unit", () => {
+describe("buildAllTags: synthetic unit", () => {
 	it("filters binary values and skips Thumbnail/errors groups", () => {
 		const fake = {
 			file: {

@@ -6,7 +6,7 @@ import { startsWithBytes } from "../format";
  * `start` points at the 4-byte length field; `dataStart..dataEnd` is the chunk
  * payload (between the 4-byte type and the 4-byte CRC); `end` is just past the
  * CRC. Chunks tile the file contiguously after the 8-byte signature, so
- * concatenating any subset reproduces those exact bytes — CRCs included, which
+ * concatenating any subset reproduces those exact bytes: CRCs included, which
  * is why a keep-list copy never needs to recompute them.
  */
 export interface PngChunk {
@@ -37,7 +37,7 @@ export function isCriticalChunk(type: string): boolean {
 /**
  * Walk the PNG chunk stream byte-exactly. Any structural defect throws a typed
  * {@link CoreError} rather than leaking a RangeError. Never inspects chunk
- * content — that is ExifReader's and the entry reader's job.
+ * content: that is ExifReader's and the entry reader's job.
  */
 export function parsePng(bytes: Uint8Array): PngStructure {
 	if (!startsWithBytes(bytes, PNG_SIGNATURE)) {

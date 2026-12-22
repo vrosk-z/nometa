@@ -170,7 +170,7 @@ export function stripJpeg(
 		} else if (entry.key === "orientation") {
 			// The orientation tag only physically survives when a stub is written
 			// (orientation !== 1). When orientation === 1 the whole EXIF block is
-			// dropped and no stub replaces it, so the tag is gone from the output —
+			// dropped and no stub replaces it, so the tag is gone from the output:
 			// report it as removed instead of claiming a retention that isn't there.
 			if (needsOrientationStub) {
 				retained.push({ ...entry, retainReason: "rendering" });

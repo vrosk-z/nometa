@@ -21,11 +21,11 @@ export interface StripResult {
  * save, but page content and layout are preserved byte-for-byte in their own
  * streams. Two surfaces are cleared:
  *
- *  1. Info dictionary — every standard key is DELETED (setting empty strings
+ *  1. Info dictionary: every standard key is DELETED (setting empty strings
  *     leaves `/Title ()` behind, which exiftool still reports; deletion is the
  *     only way to make the field truly absent). Timestamps are kept only when
  *     keepTimestamps is set.
- *  2. XMP — the catalog `/Metadata` entry is removed AND the orphaned stream
+ *  2. XMP: the catalog `/Metadata` entry is removed AND the orphaned stream
  *     object is deleted from the context; a plain `catalog.delete` alone leaves
  *     the XMP bytes in the serialized output.
  *
@@ -76,7 +76,7 @@ export async function stripPdf(
 		if (keptKeys.has(entry.key)) {
 			retained.push({ ...entry, retainReason: "user-choice" });
 		} else if (entry.id === "signature") {
-			// The signature object physically stays in the file — the rewrite only
+			// The signature object physically stays in the file: the rewrite only
 			// invalidates it. Claiming "removed" would be dishonest.
 			retained.push({ ...entry, retainReason: "provenance-kept" });
 		} else {

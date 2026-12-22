@@ -162,7 +162,7 @@ describe("inspect", () => {
 	});
 });
 
-describe("strip — identity (default options)", () => {
+describe("strip: identity (default options)", () => {
 	it("blanks core identity fields and clears timestamps by default", async () => {
 		const { bytes, removed } = await docxModule.strip(
 			load("core-props.docx"),
@@ -273,7 +273,7 @@ describe("strip — identity (default options)", () => {
 	});
 });
 
-describe("strip — content ops (consent-gated)", () => {
+describe("strip: content ops (consent-gated)", () => {
 	it("removeComments deletes the part and its refs", async () => {
 		const { bytes, warnings } = await docxModule.strip(load("comments.docx"), {
 			...DEFAULTS,
@@ -358,7 +358,7 @@ describe("verify + validity", () => {
 		expect(firstText(app, EXT, "Application")).toBe("");
 		expect(firstText(app, EXT, "AppVersion")).toBe("");
 		expect(firstText(app, EXT, "Template")).toBe("");
-		// Re-inspection must not surface them either — this is what the user sees
+		// Re-inspection must not surface them either: this is what the user sees
 		// when re-checking a cleaned file.
 		const { entries } = await docxModule.inspect(bytes);
 		const keys = entries.map((e) => e.key);

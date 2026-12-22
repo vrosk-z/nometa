@@ -68,11 +68,11 @@ const PDF_EDITS: Partial<Record<EditableKey, PdfEditSpec>> = {
  * Edit a PDF: run the metadata strip (which deletes every Info key and the XMP
  * packet), reload the cleaned bytes, then set exactly the provided Info fields.
  * Because strip clears the whole Info dictionary, the output carries precisely
- * the written fields and nothing else — no residual to blank.
+ * the written fields and nothing else: no residual to blank.
  *
  * The `user-edit` retained entries are derived by re-inspecting the output, so
  * their values match what a re-inspection (and the verifier) reads back exactly
- * — dates round-trip through pdf-lib's PDFString.fromDate / toISOString, and
+ *: dates round-trip through pdf-lib's PDFString.fromDate / toISOString, and
  * keywords through the space-joined normalization.
  */
 export async function writePdf(

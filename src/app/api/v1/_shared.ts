@@ -77,7 +77,7 @@ export function errorResponse(
 
 // X-Forwarded-For (and X-Real-IP) are client-supplied and trivially spoofed
 // without a trusted reverse proxy terminating them in front of this service.
-// The per-IP window below is therefore advisory only — useful when a proxy
+// The per-IP window below is therefore advisory only: useful when a proxy
 // IS trusted, worthless against an attacker who rotates the header. The
 // global window in `enforceRateLimit` is the hard backstop: it counts every
 // request regardless of key, so XFF rotation cannot buy unlimited buckets.
@@ -150,7 +150,7 @@ async function readBoundedBody(request: Request): Promise<ArrayBuffer> {
 			// undici's multipart encoder can enqueue one more chunk after cancel()
 			// and reject on a later tick with ERR_INVALID_STATE; nothing awaits that
 			// rejection, so it surfaces as an unhandled error. Swallow the cancel
-			// outcome explicitly — the 413 below is the real result.
+			// outcome explicitly: the 413 below is the real result.
 			await reader.cancel().catch(() => {});
 			throw new ApiError(413, "FILE_TOO_LARGE", FILE_TOO_LARGE_MESSAGE);
 		}

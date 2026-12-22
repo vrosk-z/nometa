@@ -56,10 +56,10 @@ const HAS_EXIFTOOL = EXIFTOOL !== undefined;
 const HAS_QPDF = QPDF !== undefined;
 
 if (!HAS_EXIFTOOL) {
-	console.warn("[oracle] exiftool not found — skipping PDF ExifTool checks");
+	console.warn("[oracle] exiftool not found: skipping PDF ExifTool checks");
 }
 if (!HAS_QPDF) {
-	console.warn("[oracle] qpdf not found — skipping PDF qpdf page-count checks");
+	console.warn("[oracle] qpdf not found: skipping PDF qpdf page-count checks");
 }
 
 function fixture(name: string): Uint8Array {

@@ -122,7 +122,7 @@ function gpsRationals(decimal: number): [Rational, Rational, Rational] {
 /**
  * Build a raw little-endian TIFF stream from the given fields and (optional)
  * original orientation. Orientation is written only when non-default (!== 1),
- * matching the strip policy — a default orientation carries no rendering intent.
+ * matching the strip policy: a default orientation carries no rendering intent.
  */
 export function buildTiff(
 	fields: ImageEditFields,

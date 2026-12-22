@@ -158,7 +158,7 @@ const missingExternal = nonMalformed.filter(
 );
 if (missingExternal.length > 0) {
 	console.warn(
-		`[corpus] ${missingExternal.length} external fixture(s) absent (run fetch-external.sh) — skipping: ` +
+		`[corpus] ${missingExternal.length} external fixture(s) absent (run fetch-external.sh): skipping: ` +
 			missingExternal.map((f) => f.path).join(", "),
 	);
 }
@@ -179,7 +179,7 @@ describe("corpus: inspect + clean per fixture", () => {
 			it("clean() verifies, erases sentinels, keeps ICC, preserves orientation, stays parseable", async () => {
 				const bytes = readFixture(f);
 
-				// Sentinels must actually be present before cleaning — otherwise the
+				// Sentinels must actually be present before cleaning: otherwise the
 				// absence assertion below would be vacuous.
 				for (const s of f.sentinels) {
 					expect(
@@ -238,11 +238,11 @@ describe("corpus: malformed inputs", () => {
 	// clean() must both throw CoreError with that exact code. `null` documents a
 	// deliberately tolerated input: the parser treats everything from SOS to EOF
 	// as an opaque scan tail and never requires a trailing EOI (FF D9), so a file
-	// missing only its EOI is still cleanable — rejecting it would drop support
+	// missing only its EOI is still cleanable: rejecting it would drop support
 	// for the many real JPEGs that lack EOI. See report.
 	//
 	// garbage.jpg is random bytes with no SOI, so magic-byte routing in the
-	// registry rejects it as UNSUPPORTED_FORMAT before the JPEG parser runs —
+	// registry rejects it as UNSUPPORTED_FORMAT before the JPEG parser runs:
 	// the honest answer ("we don't recognize this file"), not NO_SOI.
 	const EXPECT: Record<string, string | null> = {
 		"jpeg/generated/malformed/garbage.jpg": "UNSUPPORTED_FORMAT",
@@ -274,7 +274,7 @@ describe("corpus: malformed inputs", () => {
 				});
 			});
 		} else {
-			it(`${f.path}: tolerated (no EOI) — cleans and verifies without throwing`, async () => {
+			it(`${f.path}: tolerated (no EOI): cleans and verifies without throwing`, async () => {
 				const bytes = readFixture(f);
 				const report = await inspect(bytes);
 				expect(report.format).toBe("jpeg");
@@ -342,8 +342,8 @@ describe("receipt honesty: orientation === 1", () => {
  *                               Composite GPS tags only appear if the source
  *                               GPS survived, which independently trips the
  *                               EXIF rule below.
- *   - ICC_Profile:*             color-management profile — retained by policy
- *   - EXIF:Orientation          the rendering orientation stub — retained
+ *   - ICC_Profile:*             color-management profile: retained by policy
+ *   - EXIF:Orientation          the rendering orientation stub: retained
  *
  * This whitelist denies the task's full privacy list by construction: GPS*,
  * Artist, Copyright, SerialNumber, LensSerialNumber, XMP creator fields, IPTC
@@ -374,7 +374,7 @@ function oracleAllows(key: string): boolean {
 
 if (!HAS_EXIFTOOL) {
 	console.warn(
-		`[oracle] exiftool not found at ${EXIFTOOL} — skipping the ExifTool oracle suite`,
+		`[oracle] exiftool not found at ${EXIFTOOL}: skipping the ExifTool oracle suite`,
 	);
 }
 

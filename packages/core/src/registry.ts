@@ -8,7 +8,7 @@ import { webpModule } from "./webp/index";
 
 /**
  * Every supported format module, in detection order. Additional formats
- * (png, webp, pdf, docx) register here — one line each — and get inspect/clean
+ * (png, webp, pdf, docx) register here: one line each: and get inspect/clean
  * routing for free. Detection is by magic bytes, never by filename or MIME, so
  * a mislabeled upload is still handled correctly.
  */

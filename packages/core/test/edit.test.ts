@@ -131,7 +131,7 @@ const IMAGE_CASES: ImageCase[] = [
 	{ name: "webp", ext: "webp", load: () => fixture("webp/lossy-exif.webp") },
 ];
 
-describe("edit — images", () => {
+describe("edit: images", () => {
 	for (const c of IMAGE_CASES) {
 		describe(c.name, () => {
 			it("writes exactly author.name + gps.position; receipt user-edit; verified", async () => {
@@ -282,11 +282,11 @@ describe("edit — images", () => {
 	});
 });
 
-describe("edit — leak detection", () => {
+describe("edit: leak detection", () => {
 	it("catches a real leak: writer's claim diverges from the re-inspected value", async () => {
 		// A NUL byte inside the Artist value survives the ASCII EXIF write, but
 		// ExifReader's tagText() splits on it and re-joins with ", " when reading
-		// it back — so the writer's claimed retained value (the two halves
+		// it back: so the writer's claimed retained value (the two halves
 		// joined across a NUL byte) no longer matches what verify() actually
 		// reads ("abc, def"). This is a genuine divergence, not a synthetic
 		// stub, and proves isWrittenValue() itself rejects an unmatched leftover.
@@ -311,7 +311,7 @@ describe("edit — leak detection", () => {
 		);
 	});
 
-	it.skip("GPS just-outside-tolerance leak (SKIPPED: unreachable via the public API — see comment)", () => {
+	it.skip("GPS just-outside-tolerance leak (SKIPPED: unreachable via the public API: see comment)", () => {
 		// gpsRationals()'s seconds are quantized at 1/10000 arcsecond, bounding
 		// round-trip error to ~1.4e-8 degrees regardless of the input value
 		// (degrees/minutes are exact via Math.floor; only the seconds rounding
@@ -329,7 +329,7 @@ describe("edit — leak detection", () => {
 
 const SENTINEL_AUTHOR_PDF = "SENTINEL_AUTHOR_PDF";
 
-describe("edit — pdf", () => {
+describe("edit: pdf", () => {
 	it("writes exactly author.name + title; verified; sentinels gone", async () => {
 		const src = fixture("pdf/info-only.pdf");
 		expect(pdfContainsSentinel(src, SENTINEL_AUTHOR_PDF)).toBe(true);
@@ -450,7 +450,7 @@ describe("edit — pdf", () => {
 
 const SENTINEL_CREATOR = "SENTINEL_CREATOR";
 
-describe("edit — docx", () => {
+describe("edit: docx", () => {
 	it("writes exactly creator + title; verified; sentinels gone", async () => {
 		const src = fixture("docx/core-props.docx");
 		expect(archiveContains(src, SENTINEL_CREATOR)).toBe(true);

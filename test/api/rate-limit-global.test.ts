@@ -4,7 +4,7 @@ import { POST } from "../../src/app/api/v1/inspect/route";
 /**
  * Isolated in its own file for the same reason as rate-limit-per-ip.test.ts:
  * a fresh, zeroed `_shared.ts` module state. Every request here uses a unique
- * X-Forwarded-For so no single IP ever approaches its own 20/min cap — only
+ * X-Forwarded-For so no single IP ever approaches its own 20/min cap: only
  * the 60/min *global* backstop (which counts every request regardless of key)
  * is exercised.
  */

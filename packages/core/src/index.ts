@@ -158,7 +158,7 @@ function isWrittenValue(leftover: Entry, written: RetainedEntry[]): boolean {
 /**
  * Edit a file's metadata: clean it, then write back exactly the fields the
  * caller provides. The result is the cleaned file (rendering metadata preserved
- * by clean policy) plus precisely those fields — nothing else. An empty field
+ * by clean policy) plus precisely those fields: nothing else. An empty field
  * list is identical to {@link clean}.
  *
  * The receipt reuses {@link CleanReceipt}: written fields appear in `retained`

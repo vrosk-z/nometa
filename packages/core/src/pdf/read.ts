@@ -243,7 +243,7 @@ function extractXmpField(
  * Count digital signatures and embedded images in the object graph. Signatures
  * are `/Type /Sig` objects (or an AcroForm with the SignaturesExist SigFlag);
  * images are `/Subtype /Image` XObjects. Stripping metadata invalidates the
- * former and does not touch the latter — both drive strip warnings.
+ * former and does not touch the latter: both drive strip warnings.
  */
 export function scanFeatures(doc: PDFDocument): {
 	signatures: number;

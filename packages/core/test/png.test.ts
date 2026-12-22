@@ -293,7 +293,7 @@ describe.skipIf(!HAS_EXIFTOOL)("ExifTool oracle", () => {
 		if (key.startsWith("ICC_Profile:")) return true; // kept iCCP
 		if (key.startsWith("PNG:")) {
 			// Structural PNG fields are fine; text keywords and profile pointers are
-			// not — but ICC_Profile / ProfileName / Palette come from kept chunks.
+			// not: but ICC_Profile / ProfileName / Palette come from kept chunks.
 			const bad = new Set([
 				"PNG:Author",
 				"PNG:Comment",

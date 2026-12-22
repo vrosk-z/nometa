@@ -325,7 +325,7 @@ export function stripDocx(
 		// Embedded-image metadata is NOT cleaned in v1: report it as retained so
 		// the receipt never claims a removal that did not happen (the
 		// EMBEDDED_IMAGES_NOT_CLEANED warning explains why). "unsupported", not
-		// "user-choice" — the user never chose this.
+		// "user-choice": the user never chose this.
 		if (entry.key === "media.exif") {
 			retained.push({ ...entry, retainReason: "unsupported" });
 			continue;

@@ -1,7 +1,7 @@
-# NoMeta — spec
+# NoMeta: spec
 
 Earlier demo web service that inspects and removes
-metadata (EXIF/XMP/IPTC, PDF info, DOCX properties) from user files — entirely
+metadata (EXIF/XMP/IPTC, PDF info, DOCX properties) from user files: entirely
 in the browser.
 
 ## Problem
@@ -26,7 +26,7 @@ background assumed.
 3. Per file: a risk summary in human language ("this photo reveals a home
    address", "this document names its author and 14 revisions"), not a raw tag
    dump. Raw view available behind a toggle for experts.
-4. GPS shown on a map (local tiles/static rendering — no coordinates sent out).
+4. GPS shown on a map (local tiles/static rendering: no coordinates sent out).
 5. "Clean all" → stripped copies; single file → direct download, batch → ZIP.
 6. Before/after diff per file: which fields existed, proof they are gone.
 
@@ -35,7 +35,7 @@ background assumed.
 - **Explain and prove, not just strip.** The defensible niche after the
   open-source survey: narrative risk explanations ("this reveals a home
   address", "this document names its author and 14 revisions") across ALL
-  formats incl. PDF/DOCX — existing tools either dump raw tags, flag
+  formats incl. PDF/DOCX: existing tools either dump raw tags, flag
   survivors dev-style, or explain images only. Before/after diff as a
   first-class product feature, backed by an actual re-scan of the output.
 - **Consequences, not tags.** Nobody on the market translates metadata into
@@ -44,25 +44,25 @@ background assumed.
 - **Verifiably client-side + API-first core.** Top-traffic incumbents (jimpl,
   verexif, metadata2go, pic2map) are server-side; jimpl retains files 24h;
   pic2map puts uploads in a public gallery by default. We never transmit a
-  byte by default — and the same core is exposed as opt-in REST for
+  byte by default: and the same core is exposed as opt-in REST for
   developers and external service integration.
 - **Honest PDF/DOCX cleaning.** Windows' built-in removal leaves string values;
   ExifTool-based tools only "mark" PDF metadata as deleted. We actually rewrite
   the containers and prove it with the diff.
 - **Real batch + privacy.** Server tools have batch without privacy; client
-  tools cap at 20–50 files. Album-scale batch, mixed types, one ZIP.
+  tools cap at 20-50 files. Album-scale batch, mixed types, one ZIP.
 - **ru/en localization.** None of the surveyed competitors have Russian.
 
 ## Competitor summary
 
-### Open source (GitHub) — key findings 2026-07-19
+### Open source (GitHub): key findings 2026-07-19
 
 - **iAnonymous3000/metadata-remover** (MIT, active Jul 2026): client-side
   Rust→WASM, huge format matrix incl. PDF/DOCX/PPTX/XLSX, batch+ZIP, workers,
-  post-clean re-scan verification. Covers ~90% of the naive product plan —
+  post-clean re-scan verification. Covers ~90% of the naive product plan : 
   the reason our positioning shifts to the explanatory layer.
 - **Skytuhua/metascrub** (MIT, Jun 2026): the risk-explanation UX (GPS on
-  offline map, before/after diff, plain-language exposure) — but image-only.
+  offline map, before/after diff, plain-language exposure): but image-only.
 - **Nobody combines** format breadth × client-side × narrative risk
   explanations with diff-proof. That intersection + product polish + ru/en
   is our niche.
@@ -93,16 +93,16 @@ The privacy promise ("files never leave the browser") rules out a classic
 upload-to-REST design for the web product. Instead, the boundary is the
 processing core, not an HTTP hop:
 
-- `packages/core` — all logic (parse, risk mapping, strip, verify) as pure
+- `packages/core`: all logic (parse, risk mapping, strip, verify) as pure
   isomorphic TypeScript(+WASM): bytes in → `MetadataReport` / cleaned bytes
   out. No DOM, no Next.js imports. Report schema defined once in zod and
-  versioned — this schema IS the project's API contract.
-- `apps/web` — consumer #1: Next.js UI calling the core in a Web Worker.
+  versioned: this schema IS the project's API contract.
+- `apps/web`: consumer #1: Next.js UI calling the core in a Web Worker.
   Default path is fully in-browser.
-- `app/api/v1/*` — consumer #2: the same core mounted as stateless REST
+- `app/api/v1/*`: consumer #2: the same core mounted as stateless REST
   (`POST /inspect` → report JSON, `POST /clean` → cleaned file) for
   automation and ecosystem integration. Opt-in by design; stores nothing.
-  **Honest limit:** Vercel functions cap request/response bodies at 4.5 MB —
+  **Honest limit:** Vercel functions cap request/response bodies at 4.5 MB : 
   the deployed API is a clearly-labeled demo (≤4 MB, 413 beyond, rate-limited,
   no batch); `/developers` documents the limit and that self-hosting lifts it.
   Node runtime (`runtime = 'nodejs'`), raw binary body over multipart.
@@ -117,34 +117,34 @@ Node runtime, not only in the browser.
 
 ## Technical decisions
 
-- Next.js 16 (App Router) + TypeScript strict + Tailwind 4 — scaffolded with
+- Next.js 16 (App Router) + TypeScript strict + Tailwind 4: scaffolded with
   create-next-app.
 - All parsing/stripping client-side in Web Workers. No backend for file
   processing at all; the server only serves static/SSR pages and the opt-in
   REST endpoints (same core).
 - i18n: ru + en, localized routes (`/ru/...`, `/en/...`) for SEO.
-- SEO pages: landing, per-format explainers ("what is EXIF"), FAQ — public,
+- SEO pages: landing, per-format explainers ("what is EXIF"), FAQ: public,
   indexable, localized.
 - Delivery (decided 2026-07-21, replaces the earlier Vercel plan): self-hosted,
-  one-command local launch — `docker compose up` as the primary path (multi-stage
+  one-command local launch: `docker compose up` as the primary path (multi-stage
   Dockerfile, Next standalone output) plus plain `npm install && npm run build
   && npm start` as the no-docker alternative. The hosted-API 4 MB/rate limits
   remain documented as demo limits that self-hosting lifts.
 
 ### Libraries (verified via registry.npmjs.org / api.github.com, 2026-07-19)
 
-- **Read (all formats): `exifreader@4.41.3`** — published 2026-07-18, the
+- **Read (all formats): `exifreader@4.41.3`**: published 2026-07-18, the
   only actively maintained reader; JPEG/PNG/WebP/HEIC/AVIF/TIFF/GIF with
   EXIF/GPS/IPTC/XMP/ICC + thumbnails; browser-native, isomorphic, ~4KB
   tree-shaken. (exifr is faster but npm-stale since 2021; piexifjs is
   EXIF-only and dead.)
-- **Strip JPEG/PNG/WebP: own byte-surgery, no library** — lossless
+- **Strip JPEG/PNG/WebP: own byte-surgery, no library**: lossless
   container-level filtering (JPEG APP-segment walk, PNG chunk keep-list,
   WebP RIFF filter with VP8X-flag + RIFF-size fixup) governed by the
-  sanitization policy below — NOT a blind "drop everything unknown" filter.
+  sanitization policy below: NOT a blind "drop everything unknown" filter.
   Canvas re-encode is the anti-pattern: recompression, orientation flips,
   breaks Node reuse.
-- **PDF: `pdf-lib@1.17.1`** — content-preserving rewrite (pages not
+- **PDF: `pdf-lib@1.17.1`**: content-preserving rewrite (pages not
   rasterized), NOT "lossless": full reserialization, invalidates signatures.
   Correct procedure: load with `updateMetadata: false` (else pdf-lib injects
   Producer/ModDate itself), explicitly delete Info dict entries, remove the
@@ -152,13 +152,13 @@ Node runtime, not only in the browser.
   pdf-lib serializes the orphan anyway). Encrypted/signed PDFs: detect and
   reject/flag, not silently mangle. v1 covers Info dict + catalog XMP only;
   attachments/embedded-image metadata are documented as out of scope.
-- **OPC (DOCX/XLSX/PPTX) + ZIP output: `fflate@0.8.3`** — active, streaming,
+- **OPC (DOCX/XLSX/PPTX) + ZIP output: `fflate@0.8.3`**: active, streaming,
   typed-array native. Cleaned files go into the ZIP with ZipPassThrough
   (stored, no re-deflate). OPC sanitize covers docProps/*, comments, RSIDs,
   tracked-change authors incl. headers/footers; note: accepted tracked
-  changes remain in document.xml — blanking authors ≠ removing text (document
+  changes remain in document.xml: blanking authors ≠ removing text (document
   this honestly in UI).
-- **Reverse geocoding: `offline-geocode-city`** — fully offline embedded
+- **Reverse geocoding: `offline-geocode-city`**: fully offline embedded
   dataset (~217KB), country+city precision; a network geocode of user GPS
   would leak exactly what the app protects. Version to confirm at install.
 - **Workers:** pool of `hardwareConcurrency` (cap 4-8), transfer the File
@@ -170,40 +170,40 @@ Node runtime, not only in the browser.
 ### Format verdicts (from library research)
 
 - HEIC: read + risk display in v1 (exifreader); strip only via explicit lossy
-  "convert to clean JPEG" with a warning — in-place ISOBMFF box surgery
+  "convert to clean JPEG" with a warning: in-place ISOBMFF box surgery
   deferred to roadmap.
-- Video (MP4/MOV): out of v1 — ffmpeg.wasm is 31MB + needs COOP/COEP, and
+- Video (MP4/MOV): out of v1: ffmpeg.wasm is 31MB + needs COOP/COEP, and
   iPhone MOV GPS can survive copy-mode. Roadmap: mp4box.js atom surgery.
 - MP3/FLAC/SVG/GIF: cheap adds, in scope if time permits, else roadmap.
 
-## Sanitization policy (v1) — the cleaning contract
+## Sanitization policy (v1): the cleaning contract
 
 "Remove metadata" is underspecified; this policy is what we promise instead
 of "all metadata is mathematically absent":
 
-1. **Privacy metadata — removed:** GPS, device make/model/serial, author/
+1. **Privacy metadata: removed:** GPS, device make/model/serial, author/
    company/software identity, XMP/IPTC descriptive fields, document
    properties, comment & tracked-change *author identities*, timestamps
    (user-selectable), embedded thumbnails.
-2. **Rendering metadata — preserved:** orientation (kept as a minimal EXIF
-   stub when ≠ default, disclosed in the receipt — stripping it visibly
+2. **Rendering metadata: preserved:** orientation (kept as a minimal EXIF
+   stub when ≠ default, disclosed in the receipt: stripping it visibly
    rotates photos), ICC/color profiles, HDR/animation data.
-3. **Provenance (C2PA) — explicit:** detected and shown; removed only with
+3. **Provenance (C2PA): explicit:** detected and shown; removed only with
    an explicit user choice, never silently as "unknown segment".
-4. **Content-changing operations — opt-in only:** removing comments,
+4. **Content-changing operations: opt-in only:** removing comments,
    accepting/rejecting tracked changes (DOCX "accepted" changes remain in
-   XML — blanking authors ≠ removing text; UI says so honestly).
-5. **Unknown segments/chunks — removed but disclosed** in the report by name.
+   XML: blanking authors ≠ removing text; UI says so honestly).
+5. **Unknown segments/chunks: removed but disclosed** in the report by name.
 6. **Cleaning receipt:** every cleaned file gets a report of removed fields,
    retained fields *with reasons*, warnings, and the verification result;
    schema- and policy-versioned.
 
 UI claim wording: "supported privacy metadata removed and verified", not
 "proof nothing remains". Risk copy states facts + consequences ("contains
-exact coordinates near Kazan — a recipient can map the exact point"), never
+exact coordinates near Kazan: a recipient can map the exact point"), never
 overclaims inference ("your home address").
 
-## Format support (v1 — committed, nothing "if time permits")
+## Format support (v1: committed, nothing "if time permits")
 
 | Format | Read + risks | Strip | Notes |
 |---|---|---|---|
@@ -220,7 +220,7 @@ MP3/FLAC/GIF/SVG, video (mp4box.js atom surgery), in-place HEIF box surgery.
 ## Verification & safety
 
 - **Independent oracle in CI:** cleaned outputs cross-checked with ExifTool
-  (runs on the Arch host), not only our own parser — same-parser re-scan is
+  (runs on the Arch host), not only our own parser: same-parser re-scan is
   circular. Fixtures carry unique sentinel values grepped in raw output bytes.
 - **Content invariants:** image payload byte-identity (scan/IDAT segments),
   decode checks, PDF/DOCX open checks; corpus includes malformed, truncated,
@@ -236,21 +236,21 @@ MP3/FLAC/GIF/SVG, video (mp4box.js atom surgery), in-place HEIF box surgery.
 - **Privacy guarantees as tests:** E2E asserts zero network requests carrying
   file bytes; strict CSP; no analytics with filenames/coordinates/metadata.
 - **Licensing:** ExifReader is MPL-2.0 (notice obligations); verify
-  offline-geocode-city bundled-dataset redistribution terms before adopting —
+  offline-geocode-city bundled-dataset redistribution terms before adopting : 
   if unclear, embed a directly-licensed smaller dataset (Natural Earth).
 - **Known engineering risk:** Next 16.2 Turbopack has an open regression with
-  `new Worker(new URL(...))` in production builds — phase 1 starts with a
+  `new Worker(new URL(...))` in production builds: phase 1 starts with a
   production worker spike; pin the working patch version, `next build
   --webpack` as documented fallback. ExifReader XMP in workers/Node needs an
   injected XML parser (@xmldom/xmldom).
 
 ## GPS visualization (offline, hard requirement)
 
-Coarse offline context map — bundled Natural Earth country outlines (public
+Coarse offline context map: bundled Natural Earth country outlines (public
 domain) + local pin (not a street map; no tile servers, coordinates never
 leave the browser). Textual coordinates + city as the accessible alternative.
 
-Nearest-city naming: own mini-geocoder instead of offline-geocode-city — that
+Nearest-city naming: own mini-geocoder instead of offline-geocode-city: that
 package's MIT license explicitly covers code only, and its bundled UN/LOCODE
 dataset carries no stated redistribution terms (verified 2026-07-20). We embed
 a trimmed GeoNames cities15000 subset (name, lat/lon, country; ~200 KB gzip,
@@ -271,12 +271,12 @@ nearest-neighbor lookup.
 - [x] Library research → packages pinned (see Technical decisions)
 - [x] Initial design tokens (later replaced by Warm Atelier; old docs/design.md removed)
 - [x] Cross-model architecture review (GPT-5.6, 2026-07-19): verdict "ship
-      with changes" — sanitization policy added, PDF procedure fixed, v1
+      with changes": sanitization policy added, PDF procedure fixed, v1
       narrowed to 5 formats, REST reduced to honest demo, verification
       de-circularized, vertical-slice phasing adopted
 - [x] User approved the implementation plan (2026-07-19)
 - [x] Phase 1 complete:
-      - Production worker spike — Turbopack bundles/executes module workers in
+      - Production worker spike: Turbopack bundles/executes module workers in
         `next build` (Playwright-verified); no webpack fallback needed.
       - Design tokens + responsive app shell (dark-first, WCAG nits fixed).
       - `FormatModule` interface + magic-byte registry dispatch: formats plug
@@ -299,7 +299,7 @@ nearest-neighbor lookup.
       4-level severity scale, working theme toggle with completed light tokens.
 - [x] Phase 4: demo REST (4 MB cap + global 60/min backstop) + /developers,
       a11y (Lighthouse 100), perf 99 / best-practices 100 / SEO 100 in prod
-      conditions (92 locally — canonical points at the public origin, correct).
+      conditions (92 locally: canonical points at the public origin, correct).
 - [x] Phase 5 (delivery, 2026-07-23): one-command local launch (docker compose,
       304 MB image + npm path), verified README + LICENSE (MIT) + GeoNames/
       Natural Earth attribution, screenshots in docs/media/, demo video via

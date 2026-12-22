@@ -19,7 +19,7 @@ export interface StripOptions {
  * PLTE, IDAT, IEND, ...) are kept unconditionally by {@link isKeepChunk}.
  *
  * tRNS is here deliberately: dropping it would change transparency, a visible
- * edit — never treat it as metadata.
+ * edit: never treat it as metadata.
  */
 const KEEP_ANCILLARY = new Set([
 	"tRNS", // transparency (visible)
