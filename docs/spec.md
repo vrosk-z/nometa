@@ -1,6 +1,6 @@
-# Maralys Meta — spec
+# NoMeta — spec
 
-Test assignment for the Maralys team: a web service that inspects and removes
+Earlier demo web service that inspects and removes
 metadata (EXIF/XMP/IPTC, PDF info, DOCX properties) from user files — entirely
 in the browser.
 
@@ -45,7 +45,7 @@ background assumed.
   verexif, metadata2go, pic2map) are server-side; jimpl retains files 24h;
   pic2map puts uploads in a public gallery by default. We never transmit a
   byte by default — and the same core is exposed as opt-in REST for
-  developers and Maralys ecosystem integration.
+  developers and external service integration.
 - **Honest PDF/DOCX cleaning.** Windows' built-in removal leaves string values;
   ExifTool-based tools only "mark" PDF metadata as deleted. We actually rewrite
   the containers and prove it with the diff.
@@ -107,9 +107,9 @@ processing core, not an HTTP hop:
   no batch); `/developers` documents the limit and that self-hosting lifts it.
   Node runtime (`runtime = 'nodejs'`), raw binary body over multipart.
 
-Ecosystem integration paths: other Maralys services either import the core as
-an npm package in their own frontend (still client-side, e.g. share.maralys.com
-offering "clean metadata?" on upload), or call REST from server-side scenarios.
+Integration paths: other services either import the core as
+an npm package in their own frontend (still client-side, offering "clean
+metadata?" on upload), or call REST from server-side scenarios.
 
 v1 ships both REST endpoints in minimal form + a `/developers` page.
 Constraint to verify at library selection: core (incl. WASM) must run in the
@@ -117,8 +117,8 @@ Node runtime, not only in the browser.
 
 ## Technical decisions
 
-- Next.js 16 (App Router) + TypeScript strict + Tailwind 4 — assignment
-  requires Next.js + TS; scaffolded with create-next-app.
+- Next.js 16 (App Router) + TypeScript strict + Tailwind 4 — scaffolded with
+  create-next-app.
 - All parsing/stripping client-side in Web Workers. No backend for file
   processing at all; the server only serves static/SSR pages and the opt-in
   REST endpoints (same core).
@@ -267,9 +267,9 @@ nearest-neighbor lookup.
 ## State
 
 - [x] Idea chosen, competitor analysis done (2026-07-19)
-- [x] Next.js scaffold on Arch (~/maralys-meta), git baseline
+- [x] Next.js scaffold, git baseline
 - [x] Library research → packages pinned (see Technical decisions)
-- [x] Initial design tokens extracted from paste/share.maralys.com (later replaced by Warm Atelier; old docs/design.md removed)
+- [x] Initial design tokens (later replaced by Warm Atelier; old docs/design.md removed)
 - [x] Cross-model architecture review (GPT-5.6, 2026-07-19): verdict "ship
       with changes" — sanitization policy added, PDF procedure fixed, v1
       narrowed to 5 formats, REST reduced to honest demo, verification
@@ -307,5 +307,5 @@ nearest-neighbor lookup.
       terminology, test suite via mutation testing) → 226 tests total incl.
       API-route suite and negative verify oracles; live systemd demo on :3100.
       NO cloud deploy by owner decision.
-- [ ] Remaining (owner): public access for reviewers, GitHub repo + push,
-      submission message. Fix /developers GitHub link once the repo exists.
+- [x] Published to GitHub (`vrosk-z/nometa`) with live demo at
+      `https://meta.xook.duckdns.org`.

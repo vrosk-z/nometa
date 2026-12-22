@@ -1,5 +1,5 @@
 {
-  "description": "JPEG test-fixture corpus for Maralys Meta core (metadata inspector/remover). Each entry lists the fixture's relative path (from packages/core/test/fixtures/), its origin, the metadata classes it carries, and any sentinel strings embedded for round-trip assertions. Ground truth for every fixture lives in ground-truth/<name>.exiftool.json (produced by `exiftool -json -G -struct`, with volatile file-system fields stripped and paths relativized). Generated fixtures are committed; external fixtures are gitignored and fetched via fetch-external.sh.",
+  "description": "JPEG test-fixture corpus for NoMeta core (metadata inspector/remover). Each entry lists the fixture's relative path (from packages/core/test/fixtures/), its origin, the metadata classes it carries, and any sentinel strings embedded for round-trip assertions. Ground truth for every fixture lives in ground-truth/<name>.exiftool.json (produced by `exiftool -json -G -struct`, with volatile file-system fields stripped and paths relativized). Generated fixtures are committed; external fixtures are gitignored and fetched via fetch-external.sh.",
   "exiftoolVersion": "13.55",
   "generatedBaseImage": "64x64 via ImageMagick 7, quality 85",
   "sentinels": {
