@@ -36,6 +36,7 @@ import {
 import { formatGpsCoordinates, GpsMap } from "@/components/workspace/gps-map";
 import { riskText, type WorkspaceTranslations } from "@/lib/risk-texts";
 import { WorkerTaskError } from "@/lib/worker/pool";
+import { shouldAllowEdits } from "@/lib/workspace/edit-state";
 import {
 	EDITABLE_KEYS,
 	resolveEditableKey,
@@ -271,7 +272,7 @@ function ReportView({
 	tab,
 	pendingEdits,
 	fieldErrors,
-	disabled,
+	editable,
 	onPendingEdit,
 	onAnnounce,
 }: {
@@ -280,15 +281,25 @@ function ReportView({
 	tab: "overview" | "allFields";
 	pendingEdits: PendingEdits | undefined;
 	fieldErrors: FieldErrors | undefined;
-	disabled: boolean;
+	editable: boolean;
 	onPendingEdit: (entryId: string, edit: PendingEdit | undefined) => void;
 	onAnnounce: (message: string) => void;
 }) {
 	const t = useTranslations("Workspace");
 	return (
-		<div className="px-4 pb-5 pt-4 sm:px-5">
+		<div
+			className="px-4 pb-5 pt-4 sm:px-5"
+			data-report-readonly={editable ? "false" : "true"}
+		>
 			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<p className="text-xs font-medium text-faint">{t("report.title")}</p>
+				<div className="flex flex-wrap items-center gap-2">
+					<p className="text-xs font-medium text-faint">{t("report.title")}</p>
+					{editable ? null : (
+						<span className="rounded-small bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-muted">
+							{t("report.readOnly")}
+						</span>
+					)}
+				</div>
 				<p className="font-mono text-xs tabular-nums text-faint">
 					{t("report.scanned", {
 						bytes: formatBytes(t, report.byteLength),
@@ -321,7 +332,7 @@ function ReportView({
 										const key = editableKey(report.format, entry);
 										return (
 											<EntryRow
-												disabled={disabled}
+												editable={editable}
 												editableKey={key}
 												entry={entry}
 												error={fieldErrors?.[entry.id]}
@@ -371,7 +382,7 @@ function EntryRow({
 	editableKey: key,
 	pendingEdit,
 	error,
-	disabled,
+	editable,
 	onPendingEdit,
 	onAnnounce,
 }: {
@@ -380,7 +391,7 @@ function EntryRow({
 	editableKey: EditableKey | null;
 	pendingEdit: PendingEdit | undefined;
 	error: string | undefined;
-	disabled: boolean;
+	editable: boolean;
 	onPendingEdit: (entryId: string, edit: PendingEdit | undefined) => void;
 	onAnnounce: (message: string) => void;
 }) {
@@ -410,12 +421,12 @@ function EntryRow({
 	const announce = (state: string) =>
 		onAnnounce(t("editor.stateChanged", { field: label, state }));
 	const clearChange = () => {
-		if (!key) return;
+		if (!editable || !key) return;
 		onPendingEdit(entry.id, undefined);
 		announce(t("editor.willRemove"));
 	};
 	const commitDraft = () => {
-		if (!key) return;
+		if (!editable || !key) return;
 		const value = draft.trim();
 		if (value) {
 			onPendingEdit(entry.id, { key, kind: "written", value });
@@ -444,7 +455,7 @@ function EntryRow({
 						</span>
 						<p className="text-sm font-medium text-text">{label}</p>
 					</div>
-					{editing && key ? (
+					{editing && editable && key ? (
 						<div className="mt-2 max-w-xl">
 							<label className="sr-only" htmlFor={inputId}>
 								{t("editor.inputLabel", { field: label })}
@@ -456,7 +467,6 @@ function EntryRow({
 								}
 								aria-invalid={Boolean(error)}
 								className={`w-full rounded-control px-3 py-2 text-sm text-text outline-none placeholder:text-faint ${error ? "bg-danger/12" : "bg-bg"}`}
-								disabled={disabled}
 								id={inputId}
 								onChange={(event) => setDraft(event.target.value)}
 								onKeyDown={(event) => {
@@ -510,95 +520,94 @@ function EntryRow({
 						</>
 					)}
 				</div>
-				<div className="flex w-full max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:w-auto">
-					<span
-						className={`inline-flex min-h-7 max-w-72 items-center gap-1 rounded-small px-2 py-1 font-mono text-[11px] ${
-							entry.category !== "privacy"
-								? "bg-surface-3 text-muted"
-								: pendingEdit?.kind === "written"
-									? "bg-accent text-accent-text"
-									: pendingEdit?.kind === "kept"
-										? "bg-success/12 text-success"
-										: "bg-danger/12 text-danger"
-						}`}
-						data-row-state={
-							entry.category !== "privacy"
-								? "kept"
-								: (pendingEdit?.kind ?? "removed")
-						}
-					>
-						<span className="truncate">
-							{entry.category !== "privacy"
-								? t("editor.kept")
-								: pendingEdit?.kind === "written"
-									? t("editor.willWrite", { value: pendingEdit.value })
-									: pendingEdit?.kind === "kept"
-										? t("editor.willKeep")
-										: t("editor.willRemove")}
-						</span>
-						{key && pendingEdit?.kind !== "kept" ? (
-							<button
-								aria-label={t("editor.clearChange", { field: label })}
-								className="inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
-								disabled={disabled}
-								onClick={clearChange}
-								type="button"
-							>
-								<X className="size-3" aria-hidden="true" />
-							</button>
-						) : null}
-					</span>
-					{key ? (
-						<>
-							<button
-								aria-expanded={editing}
-								aria-label={t("editor.editValue", { field: label })}
-								className={`inline-flex size-7 items-center justify-center rounded-small ${
-									editing
+				{editable ? (
+					<div className="flex w-full max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 sm:w-auto">
+						<span
+							className={`inline-flex min-h-7 max-w-72 items-center gap-1 rounded-small px-2 py-1 font-mono text-[11px] ${
+								entry.category !== "privacy"
+									? "bg-surface-3 text-muted"
+									: pendingEdit?.kind === "written"
 										? "bg-accent text-accent-text"
-										: "bg-surface-3 text-muted hover:bg-surface-hover hover:text-text"
-								}`}
-								disabled={disabled}
-								onClick={() => {
-									setDraft("");
-									setEditing((current) => !current);
-								}}
-								type="button"
-							>
-								<Pencil className="size-3.5" aria-hidden="true" />
-							</button>
-							<button
-								aria-label={t(
-									pendingEdit?.kind === "kept"
-										? "editor.stopKeeping"
-										: "editor.keepOriginal",
-								)}
-								aria-pressed={pendingEdit?.kind === "kept"}
-								className={`inline-flex size-7 items-center justify-center rounded-small bg-surface-3 text-muted ${pendingEdit?.kind === "kept" ? "hover:bg-danger/12 hover:text-danger" : "hover:bg-success/12 hover:text-success"}`}
-								disabled={disabled}
-								onClick={() => {
-									if (pendingEdit?.kind === "kept") {
-										clearChange();
-									} else {
-										onPendingEdit(entry.id, {
-											key,
-											kind: "kept",
-											value: original,
-										});
-										announce(t("editor.willKeep"));
-									}
-								}}
-								type="button"
-							>
-								{pendingEdit?.kind === "kept" ? (
-									<X className="size-3.5" aria-hidden="true" />
-								) : (
-									<Check className="size-3.5" aria-hidden="true" />
-								)}
-							</button>
-						</>
-					) : null}
-				</div>
+										: pendingEdit?.kind === "kept"
+											? "bg-success/12 text-success"
+											: "bg-danger/12 text-danger"
+							}`}
+							data-row-state={
+								entry.category !== "privacy"
+									? "kept"
+									: (pendingEdit?.kind ?? "removed")
+							}
+						>
+							<span className="truncate">
+								{entry.category !== "privacy"
+									? t("editor.kept")
+									: pendingEdit?.kind === "written"
+										? t("editor.willWrite", { value: pendingEdit.value })
+										: pendingEdit?.kind === "kept"
+											? t("editor.willKeep")
+											: t("editor.willRemove")}
+							</span>
+							{key && pendingEdit?.kind === "written" ? (
+								<button
+									aria-label={t("editor.clearChange", { field: label })}
+									className="inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+									onClick={clearChange}
+									type="button"
+								>
+									<X className="size-3" aria-hidden="true" />
+								</button>
+							) : null}
+						</span>
+						{key ? (
+							<>
+								<button
+									aria-expanded={editing}
+									aria-label={t("editor.editValue", { field: label })}
+									className={`inline-flex size-7 items-center justify-center rounded-small ${
+										editing
+											? "bg-accent text-accent-text"
+											: "bg-surface-3 text-muted hover:bg-surface-hover hover:text-text"
+									}`}
+									onClick={() => {
+										setDraft("");
+										setEditing((current) => !current);
+									}}
+									type="button"
+								>
+									<Pencil className="size-3.5" aria-hidden="true" />
+								</button>
+								<button
+									aria-label={t(
+										pendingEdit?.kind === "kept"
+											? "editor.stopKeeping"
+											: "editor.keepOriginal",
+									)}
+									aria-pressed={pendingEdit?.kind === "kept"}
+									className={`inline-flex size-7 items-center justify-center rounded-small bg-surface-3 text-muted ${pendingEdit?.kind === "kept" ? "hover:bg-danger/12 hover:text-danger" : "hover:bg-success/12 hover:text-success"}`}
+									onClick={() => {
+										if (pendingEdit?.kind === "kept") {
+											clearChange();
+										} else {
+											onPendingEdit(entry.id, {
+												key,
+												kind: "kept",
+												value: original,
+											});
+											announce(t("editor.willKeep"));
+										}
+									}}
+									type="button"
+								>
+									{pendingEdit?.kind === "kept" ? (
+										<X className="size-3.5" aria-hidden="true" />
+									) : (
+										<Check className="size-3.5" aria-hidden="true" />
+									)}
+								</button>
+							</>
+						) : null}
+					</div>
+				) : null}
 			</div>
 			{entry.risk ? (
 				<p className="mt-2 max-w-3xl text-xs leading-5 text-muted">
@@ -795,6 +804,7 @@ function FileCard({
 		item.status === "reading" ||
 		item.status === "cleaning" ||
 		item.status === "applying";
+	const editable = shouldAllowEdits(item.status);
 	const hasPendingEdits = Boolean(
 		item.pendingEdits && Object.keys(item.pendingEdits).length > 0,
 	);
@@ -972,7 +982,7 @@ function FileCard({
 				>
 					<div className="min-h-0 overflow-hidden">
 						<ReportView
-							disabled={isWorking}
+							editable={editable}
 							fieldErrors={item.fieldErrors}
 							fileId={item.id}
 							onAnnounce={onAnnounce}

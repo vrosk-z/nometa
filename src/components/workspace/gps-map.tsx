@@ -2,17 +2,17 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import {
+	type City,
+	createCachedLoader,
+	nearestCity,
+	parseCities,
+} from "@/lib/workspace/gps";
 
 const MAP_WIDTH = 280;
 const MAP_HEIGHT = 140;
 
 type Coordinate = readonly [longitude: number, latitude: number];
-type City = readonly [
-	name: string,
-	latitude: number,
-	longitude: number,
-	countryCode: string,
-];
 
 type MapData = {
 	landPath: string;
@@ -23,9 +23,6 @@ type LoadState =
 	| { status: "loading" }
 	| { status: "ready"; data: MapData }
 	| { status: "error"; message: string };
-
-let landPathPromise: Promise<string> | undefined;
-let citiesPromise: Promise<City[]> | undefined;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -88,28 +85,6 @@ function parseLandPolygons(value: unknown): Coordinate[][][] {
 	return polygons;
 }
 
-function parseCities(value: unknown): City[] {
-	if (!Array.isArray(value)) {
-		throw new Error("GeoNames data is not an array");
-	}
-	return value.map((row) => {
-		if (
-			!Array.isArray(row) ||
-			row.length !== 4 ||
-			typeof row[0] !== "string" ||
-			typeof row[1] !== "number" ||
-			typeof row[2] !== "number" ||
-			typeof row[3] !== "string" ||
-			!Number.isFinite(row[1]) ||
-			!Number.isFinite(row[2]) ||
-			!/^[A-Z]{2}$/.test(row[3])
-		) {
-			throw new Error("GeoNames contains an invalid city record");
-		}
-		return [row[0], row[1], row[2], row[3]];
-	});
-}
-
 function project(latitude: number, longitude: number): Coordinate {
 	return [
 		((longitude + 180) / 360) * MAP_WIDTH,
@@ -141,39 +116,15 @@ async function fetchJson(path: string): Promise<unknown> {
 	return response.json();
 }
 
-function loadLandPath(): Promise<string> {
-	landPathPromise ??= fetchJson("/geo/land.json").then((value) =>
+const loadLandPath = createCachedLoader(() =>
+	fetchJson("/geo/land.json").then((value) =>
 		buildLandPath(parseLandPolygons(value)),
-	);
-	return landPathPromise;
-}
+	),
+);
 
-function loadCities(): Promise<City[]> {
-	citiesPromise ??= fetchJson("/geo/cities.json").then(parseCities);
-	return citiesPromise;
-}
-
-function nearestCity(
-	cities: City[],
-	latitude: number,
-	longitude: number,
-): City {
-	if (cities.length === 0) {
-		throw new Error("GeoNames contains no cities");
-	}
-	let nearest = cities[0];
-	let nearestDistance = Number.POSITIVE_INFINITY;
-	for (const city of cities) {
-		const latitudeDelta = city[1] - latitude;
-		const longitudeDelta = city[2] - longitude;
-		const distance = latitudeDelta ** 2 + longitudeDelta ** 2;
-		if (distance < nearestDistance) {
-			nearest = city;
-			nearestDistance = distance;
-		}
-	}
-	return nearest;
-}
+const loadCities = createCachedLoader(() =>
+	fetchJson("/geo/cities.json").then(parseCities),
+);
 
 function countryName(countryCode: string, locale: string): string {
 	return (

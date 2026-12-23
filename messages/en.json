@@ -67,7 +67,8 @@
 			"empty": "No supported metadata was found in this file.",
 			"tabOverview": "Overview",
 			"tabAllFields": "All fields",
-			"noRawTags": "No metadata found in this file."
+			"noRawTags": "No metadata found in this file.",
+			"readOnly": "Read only"
 		},
 		"byteUnits": {
 			"b": "B",
