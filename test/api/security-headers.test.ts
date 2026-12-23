@@ -107,7 +107,7 @@ describe("attachmentContentDisposition", () => {
 
 describe("securityHeaders", () => {
 	it("returns every global header exactly once", () => {
-		const headers = securityHeaders();
+		const headers = securityHeaders({ dev: false });
 		const keys = headers.map((header) => header.key);
 		expect(new Set(keys).size).toBe(keys.length);
 		expect(Object.fromEntries(headers.map((h) => [h.key, h.value]))).toEqual({
@@ -120,8 +120,8 @@ describe("securityHeaders", () => {
 		});
 	});
 
-	it("keeps CSP free of eval and wildcard sources", () => {
-		const csp = securityHeaders().find(
+	it("keeps production CSP free of eval and wildcard sources", () => {
+		const csp = securityHeaders({ dev: false }).find(
 			(header) => header.key === "Content-Security-Policy",
 		)?.value;
 		expect(csp).toBeDefined();
@@ -129,6 +129,15 @@ describe("securityHeaders", () => {
 		expect(csp).not.toContain("*");
 		expect(csp).toContain("frame-ancestors 'none'");
 		expect(csp).toContain("object-src 'none'");
+	});
+
+	it("allows eval only in development CSP for React debugging", () => {
+		const csp = securityHeaders({ dev: true }).find(
+			(header) => header.key === "Content-Security-Policy",
+		)?.value;
+		expect(csp).toBeDefined();
+		expect(csp).toContain("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
+		expect(csp).not.toContain("*");
 	});
 });
 

@@ -24,9 +24,22 @@ const CONTENT_SECURITY_POLICY = [
 	"frame-ancestors 'none'",
 ].join("; ");
 
-export function securityHeaders(): SecurityHeader[] {
+function contentSecurityPolicy(dev: boolean): string {
+	const scriptSrc = dev
+		? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+		: "script-src 'self' 'unsafe-inline'";
+	return CONTENT_SECURITY_POLICY.replace(
+		"script-src 'self' 'unsafe-inline'",
+		scriptSrc,
+	);
+}
+
+export function securityHeaders(
+	options: { dev?: boolean } = {},
+): SecurityHeader[] {
+	const dev = options.dev ?? process.env.NODE_ENV === "development";
 	return [
-		{ key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },
+		{ key: "Content-Security-Policy", value: contentSecurityPolicy(dev) },
 		{ key: "X-Content-Type-Options", value: "nosniff" },
 		{ key: "X-Frame-Options", value: "DENY" },
 		{ key: "Referrer-Policy", value: "no-referrer" },
