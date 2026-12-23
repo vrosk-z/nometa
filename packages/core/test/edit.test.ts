@@ -206,7 +206,7 @@ describe("edit: images", () => {
 				for (const bad of [
 					{ key: "gps.position" as const, value: "91,0" },
 					{ key: "timestamp.original" as const, value: "not-a-date" },
-					{ key: "title" as const, value: "x" }, // document-only key
+					{ key: "company" as const, value: "x" }, // document-only key
 				]) {
 					await expect(edit(src, [bad])).rejects.toBeInstanceOf(CoreError);
 					try {

@@ -15,8 +15,20 @@ import type { RetainedEntry } from "./report";
  * (0x0131) is privacy metadata and is NEVER emitted here.
  */
 
-/** The image fields an EXIF write can carry, already validated and normalized. */
+/** The image fields an EXIF/XMP write can carry, already validated/normalized. */
 export interface ImageEditFields {
+	/** IFD0 Make (0x010F). */
+	make?: string;
+	/** IFD0 Model (0x0110). */
+	model?: string;
+	/** ExifIFD LensModel (0xA434). */
+	lensModel?: string;
+	/** ExifIFD BodySerialNumber (0xA431). */
+	serialNumber?: string;
+	/** ExifIFD LensSerialNumber (0xA435). */
+	lensSerialNumber?: string;
+	/** IFD0 Software (0x0131). */
+	software?: string;
 	/** IFD0 Artist (0x013B). */
 	artist?: string;
 	/** IFD0 Copyright (0x8298). */
@@ -27,8 +39,40 @@ export interface ImageEditFields {
 	dateTime?: string;
 	/** Exif sub-IFD DateTimeOriginal (0x9003), EXIF form. */
 	dateTimeOriginal?: string;
+	/** Exif sub-IFD DateTimeDigitized (0x9004), EXIF form. */
+	dateTimeDigitized?: string;
 	/** GPS position in signed decimal degrees. */
 	gps?: { lat: number; lon: number };
+	/** XMP dc:title. */
+	title?: string;
+	/** XMP dc:subject (also accepts the `keywords` alias). */
+	subject?: string;
+	/** XMP photoshop:Headline. */
+	headline?: string;
+	/** XMP photoshop:AuthorsPosition. */
+	authorTitle?: string;
+	/** XMP photoshop:City. */
+	city?: string;
+	/** XMP Iptc4xmpCore:Location. */
+	sublocation?: string;
+	/** XMP photoshop:State. */
+	state?: string;
+	/** XMP photoshop:Country. */
+	country?: string;
+	/** XMP Iptc4xmpCore:CountryCode. */
+	countryCode?: string;
+	/** XMP photoshop:Credit. */
+	credit?: string;
+	/** XMP photoshop:Source. */
+	source?: string;
+	/** XMP Iptc4xmpCore:ContactInfo. */
+	contact?: string;
+	/** XMP xmp:CreateDate, ISO 8601 UTC form. */
+	createDate?: string;
+	/** PNG/JPEG comment text. */
+	comment?: string;
+	/** PNG Disclaimer text. */
+	disclaimer?: string;
 }
 
 /** TIFF type codes. */
@@ -132,8 +176,17 @@ export function buildTiff(
 	if (fields.description !== undefined) {
 		ifd0.push(asciiEntry(0x010e, fields.description));
 	}
+	if (fields.make !== undefined) {
+		ifd0.push(asciiEntry(0x010f, fields.make));
+	}
+	if (fields.model !== undefined) {
+		ifd0.push(asciiEntry(0x0110, fields.model));
+	}
 	if (orientation !== undefined && orientation !== 1) {
 		ifd0.push(shortEntry(0x0112, [orientation]));
+	}
+	if (fields.software !== undefined) {
+		ifd0.push(asciiEntry(0x0131, fields.software));
 	}
 	if (fields.dateTime !== undefined) {
 		ifd0.push(asciiEntry(0x0132, fields.dateTime));
@@ -148,6 +201,18 @@ export function buildTiff(
 	const exif: IfdEntry[] = [];
 	if (fields.dateTimeOriginal !== undefined) {
 		exif.push(asciiEntry(0x9003, fields.dateTimeOriginal));
+	}
+	if (fields.dateTimeDigitized !== undefined) {
+		exif.push(asciiEntry(0x9004, fields.dateTimeDigitized));
+	}
+	if (fields.serialNumber !== undefined) {
+		exif.push(asciiEntry(0xa431, fields.serialNumber));
+	}
+	if (fields.lensModel !== undefined) {
+		exif.push(asciiEntry(0xa434, fields.lensModel));
+	}
+	if (fields.lensSerialNumber !== undefined) {
+		exif.push(asciiEntry(0xa435, fields.lensSerialNumber));
 	}
 
 	const gps: IfdEntry[] = [];
@@ -247,16 +312,117 @@ export function exifIdentifierPrefix(): Uint8Array {
 	return Uint8Array.from([0x45, 0x78, 0x69, 0x66, 0x00, 0x00]);
 }
 
+function xmlEscape(value: string): string {
+	return value
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&apos;");
+}
+
+function assertXmlSafe(key: EditableKey, value: string): void {
+	// XML 1.0 forbids most C0 controls; reject them with a typed edit error
+	// instead of emitting an unparseable XMP packet.
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: XML 1.0 validity check
+	if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)) {
+		throw new CoreError(
+			"INVALID_EDIT_VALUE",
+			`Value for "${key}" contains characters that cannot be stored in XMP.`,
+		);
+	}
+}
+
+/**
+ * Build a minimal XMP packet carrying only the descriptive fields the caller
+ * edited. Returns undefined when no XMP-backed field is present.
+ */
+export function buildXmpPacket(
+	fields: ImageEditFields,
+): Uint8Array | undefined {
+	const elements: string[] = [];
+	const add = (key: EditableKey, tag: string, value: string | undefined) => {
+		if (value === undefined) return;
+		assertXmlSafe(key, value);
+		elements.push(`<${tag}>${xmlEscape(value)}</${tag}>`);
+	};
+	if (fields.title !== undefined) {
+		assertXmlSafe("title", fields.title);
+		elements.push(
+			`<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${xmlEscape(fields.title)}</rdf:li></rdf:Alt></dc:title>`,
+		);
+	}
+	if (fields.subject !== undefined) {
+		assertXmlSafe("subject", fields.subject);
+		elements.push(
+			`<dc:subject><rdf:Bag><rdf:li>${xmlEscape(fields.subject)}</rdf:li></rdf:Bag></dc:subject>`,
+		);
+	}
+	add("headline", "photoshop:Headline", fields.headline);
+	add("author.title", "photoshop:AuthorsPosition", fields.authorTitle);
+	add("location.city", "photoshop:City", fields.city);
+	add("location.state", "photoshop:State", fields.state);
+	add("location.country", "photoshop:Country", fields.country);
+	add("location.sublocation", "Iptc4xmpCore:Location", fields.sublocation);
+	add("location.countryCode", "Iptc4xmpCore:CountryCode", fields.countryCode);
+	add("credit", "photoshop:Credit", fields.credit);
+	add("source", "photoshop:Source", fields.source);
+	add("contact", "Iptc4xmpCore:ContactInfo", fields.contact);
+	add("timestamp.created", "xmp:CreateDate", fields.createDate);
+	if (elements.length === 0) {
+		return undefined;
+	}
+	const xml =
+		'<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?>\n' +
+		'<x:xmpmeta xmlns:x="adobe:ns:meta/">\n' +
+		' <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">\n' +
+		'  <rdf:Description rdf:about=""\n' +
+		'   xmlns:dc="http://purl.org/dc/elements/1.1/"\n' +
+		'   xmlns:xmp="http://ns.adobe.com/xap/1.0/"\n' +
+		'   xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"\n' +
+		'   xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/">\n' +
+		`   ${elements.join("\n   ")}\n` +
+		"  </rdf:Description>\n" +
+		" </rdf:RDF>\n" +
+		"</x:xmpmeta>\n" +
+		'<?xpacket end="w"?>';
+	return utf8.encode(xml);
+}
+
 // --- Validation / mapping ---------------------------------------------------
 
 /** Image-editable keys. Anything else is rejected for image formats. */
 const IMAGE_KEYS = new Set<EditableKey>([
 	"author.name",
+	"author.title",
 	"author.copyright",
 	"description",
+	"title",
+	"subject",
+	"keywords",
+	"headline",
+	"credit",
+	"source",
+	"contact",
+	"comment",
+	"disclaimer",
+	"device.make",
+	"device.model",
+	"device.lens",
+	"device.serial",
+	"device.lensSerial",
+	"software",
+	"description",
 	"timestamp.original",
+	"timestamp.digitized",
 	"timestamp.modified",
+	"timestamp.created",
 	"gps.position",
+	"location.city",
+	"location.sublocation",
+	"location.state",
+	"location.country",
+	"location.countryCode",
 ]);
 
 const EXIF_DATE = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
@@ -351,6 +517,20 @@ export function toExifDateTime(key: EditableKey, value: string): string {
 	);
 }
 
+/** Normalize a validated date value to ISO 8601 UTC for XMP. */
+export function toXmpDate(key: EditableKey, value: string): string {
+	const exif = toExifDateTime(key, value);
+	const match = EXIF_DATE.exec(exif);
+	if (!match) {
+		throw new CoreError(
+			"INVALID_EDIT_VALUE",
+			`Value for "${key}" is not a valid date: ${value}`,
+		);
+	}
+	const [, y = "", mo = "", d = "", h = "", mi = "", s = ""] = match;
+	return `${y}-${mo}-${d}T${h}:${mi}:${s}Z`;
+}
+
 /** Parse a "lat,lon" GPS value into signed decimals, validating the ranges. */
 export function parseGps(value: string): { lat: number; lon: number } {
 	const parts = value.split(",");
@@ -394,20 +574,87 @@ export function parseImageFields(fields: FieldEdit[]): ImageEditFields {
 			case "author.name":
 				out.artist = f.value;
 				break;
+			case "author.title":
+				out.authorTitle = f.value;
+				break;
 			case "author.copyright":
 				out.copyright = f.value;
 				break;
 			case "description":
 				out.description = f.value;
 				break;
+			case "title":
+				out.title = f.value;
+				break;
+			case "subject":
+			case "keywords":
+				out.subject = f.value;
+				break;
+			case "headline":
+				out.headline = f.value;
+				break;
+			case "credit":
+				out.credit = f.value;
+				break;
+			case "source":
+				out.source = f.value;
+				break;
+			case "contact":
+				out.contact = f.value;
+				break;
+			case "comment":
+				out.comment = f.value;
+				break;
+			case "disclaimer":
+				out.disclaimer = f.value;
+				break;
+			case "device.make":
+				out.make = f.value;
+				break;
+			case "device.model":
+				out.model = f.value;
+				break;
+			case "device.lens":
+				out.lensModel = f.value;
+				break;
+			case "device.serial":
+				out.serialNumber = f.value;
+				break;
+			case "device.lensSerial":
+				out.lensSerialNumber = f.value;
+				break;
+			case "software":
+				out.software = f.value;
+				break;
 			case "timestamp.original":
 				out.dateTimeOriginal = toExifDateTime(f.key, f.value);
+				break;
+			case "timestamp.digitized":
+				out.dateTimeDigitized = toExifDateTime(f.key, f.value);
 				break;
 			case "timestamp.modified":
 				out.dateTime = toExifDateTime(f.key, f.value);
 				break;
+			case "timestamp.created":
+				out.createDate = toXmpDate(f.key, f.value);
+				break;
 			case "gps.position":
 				out.gps = parseGps(f.value);
+				break;
+			case "location.city":
+				out.city = f.value;
+				break;
+			case "location.sublocation":
+				out.sublocation = f.value;
+				break;
+			case "location.state":
+				out.state = f.value;
+				break;
+			case "location.country":
+				out.country = f.value;
+				break;
+			case "location.countryCode":
+				out.countryCode = f.value;
 				break;
 		}
 	}
@@ -429,56 +676,94 @@ function gpsRoundTrip(decimal: number): number {
  */
 export function imageEditRetained(fields: ImageEditFields): RetainedEntry[] {
 	const out: RetainedEntry[] = [];
-	if (fields.description !== undefined) {
+	const add = (
+		id: string,
+		key: EditableKey,
+		label: string,
+		value: string | undefined,
+	) => {
+		if (value === undefined) return;
 		out.push({
-			id: "description.exif",
+			id,
 			category: "privacy",
-			key: "description",
-			label: "Image description",
-			value: fields.description,
+			key,
+			label,
+			value,
 			retainReason: "user-edit",
 		});
-	}
-	if (fields.artist !== undefined) {
-		out.push({
-			id: "author.name",
-			category: "privacy",
-			key: "author.name",
-			label: "Author",
-			value: fields.artist,
-			retainReason: "user-edit",
-		});
-	}
-	if (fields.copyright !== undefined) {
-		out.push({
-			id: "author.copyright",
-			category: "privacy",
-			key: "author.copyright",
-			label: "Copyright",
-			value: fields.copyright,
-			retainReason: "user-edit",
-		});
-	}
-	if (fields.dateTimeOriginal !== undefined) {
-		out.push({
-			id: "timestamp.original",
-			category: "privacy",
-			key: "timestamp.original",
-			label: "Original date/time",
-			value: fields.dateTimeOriginal,
-			retainReason: "user-edit",
-		});
-	}
-	if (fields.dateTime !== undefined) {
-		out.push({
-			id: "timestamp.modified",
-			category: "privacy",
-			key: "timestamp.modified",
-			label: "Modification date/time",
-			value: fields.dateTime,
-			retainReason: "user-edit",
-		});
-	}
+	};
+	add("device.make", "device.make", "Camera make", fields.make);
+	add("device.model", "device.model", "Camera model", fields.model);
+	add("device.lens", "device.lens", "Lens model", fields.lensModel);
+	add(
+		"device.serial",
+		"device.serial",
+		"Device serial number",
+		fields.serialNumber,
+	);
+	add(
+		"device.lensSerial",
+		"device.lensSerial",
+		"Lens serial number",
+		fields.lensSerialNumber,
+	);
+	add("software.exif", "software", "Software", fields.software);
+	add(
+		"description.exif",
+		"description",
+		"Image description",
+		fields.description,
+	);
+	add("author.name", "author.name", "Author", fields.artist);
+	add("author.copyright", "author.copyright", "Copyright", fields.copyright);
+	add(
+		"timestamp.original",
+		"timestamp.original",
+		"Original date/time",
+		fields.dateTimeOriginal,
+	);
+	add(
+		"timestamp.digitized",
+		"timestamp.digitized",
+		"Digitized date/time",
+		fields.dateTimeDigitized,
+	);
+	add(
+		"timestamp.modified",
+		"timestamp.modified",
+		"Modification date/time",
+		fields.dateTime,
+	);
+	add("title.xmp", "title", "Title (XMP)", fields.title);
+	add("subject.xmp", "subject", "Subject (XMP)", fields.subject);
+	add("headline.xmp", "headline", "Headline", fields.headline);
+	add("author.title", "author.title", "By-line title", fields.authorTitle);
+	add("location.city.xmp", "location.city", "City", fields.city);
+	add(
+		"location.sublocation.xmp",
+		"location.sublocation",
+		"Sub-location",
+		fields.sublocation,
+	);
+	add("location.state.xmp", "location.state", "Province/state", fields.state);
+	add("location.country.xmp", "location.country", "Country", fields.country);
+	add(
+		"location.countryCode.xmp",
+		"location.countryCode",
+		"Country code",
+		fields.countryCode,
+	);
+	add("credit.xmp", "credit", "Credit", fields.credit);
+	add("source.xmp", "source", "Source", fields.source);
+	add("contact.xmp", "contact", "Contact", fields.contact);
+	add(
+		"timestamp.xmp.created",
+		"timestamp.created",
+		"Creation date",
+		fields.createDate,
+	);
+	add("comment", "comment", "Comment", fields.comment);
+	add("disclaimer.png", "disclaimer", "Disclaimer", fields.disclaimer);
 	if (fields.gps) {
 		const latStr = gpsRoundTrip(fields.gps.lat).toFixed(6);
 		const lonStr = gpsRoundTrip(fields.gps.lon).toFixed(6);

@@ -1,8 +1,14 @@
-import type { PDFDocument } from "pdf-lib";
+import { type PDFDict, type PDFDocument, PDFHexString, PDFName } from "pdf-lib";
 import { CoreError } from "../errors";
 import type { EditableKey, FieldEdit } from "../format";
 import type { ResolvedCleanOptions, RetainedEntry } from "../report";
-import { inspectPdf, loadPdf, pruneUnreachableObjects, savePdf } from "./read";
+import {
+	getInfoDict,
+	inspectPdf,
+	loadPdf,
+	pruneUnreachableObjects,
+	savePdf,
+} from "./read";
 import { type StripResult, stripPdf } from "./strip";
 
 function isLeapYear(year: number): boolean {
@@ -130,6 +136,14 @@ const PDF_EDITS: Partial<Record<EditableKey, PdfEditSpec>> = {
 		apply: (doc, v) => doc.setKeywords(splitKeywords(v)),
 		readerKey: "keywords",
 	},
+	"software.creator": {
+		apply: (doc, v) => doc.setCreator(v),
+		readerKey: "software.creator",
+	},
+	"software.producer": {
+		apply: (doc, v) => doc.setProducer(v),
+		readerKey: "software.producer",
+	},
 	"timestamp.original": {
 		apply: (doc, v) =>
 			doc.setCreationDate(parseEditDate("timestamp.original", v)),
@@ -141,6 +155,34 @@ const PDF_EDITS: Partial<Record<EditableKey, PdfEditSpec>> = {
 		readerKey: "timestamp.modification",
 	},
 };
+
+const CUSTOM_INFO_PREFIX = "custom.";
+
+function isCustomPdfKey(key: string): key is `custom.${string}` {
+	return (
+		key.startsWith(CUSTOM_INFO_PREFIX) && key.length > CUSTOM_INFO_PREFIX.length
+	);
+}
+
+function setCustomInfoField(
+	doc: PDFDocument,
+	key: string,
+	value: string,
+): void {
+	const name = key.slice(CUSTOM_INFO_PREFIX.length);
+	if (name.length === 0) {
+		throw new CoreError(
+			"INVALID_EDIT_VALUE",
+			`Field "${key}" has an empty custom property name.`,
+		);
+	}
+	let info = getInfoDict(doc);
+	if (!info) {
+		info = doc.context.obj({}) as PDFDict;
+		doc.context.trailerInfo.Info = doc.context.register(info);
+	}
+	info.set(PDFName.of(name), PDFHexString.fromText(value));
+}
 
 /**
  * Edit a PDF: run the metadata strip (which deletes every Info key and every
@@ -163,6 +205,17 @@ export async function writePdf(
 	const writtenReaderKeys = new Set<string>();
 	const applies: { spec: PdfEditSpec; value: string }[] = [];
 	for (const f of fields) {
+		if (isCustomPdfKey(f.key)) {
+			applies.push({
+				spec: {
+					apply: (doc, value) => setCustomInfoField(doc, f.key, value),
+					readerKey: "custom",
+				},
+				value: f.value,
+			});
+			writtenReaderKeys.add("custom");
+			continue;
+		}
 		const spec = PDF_EDITS[f.key];
 		if (!spec) {
 			throw new CoreError(

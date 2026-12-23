@@ -286,6 +286,78 @@ const XMP_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "low", code: "TIMESTAMP" },
 	},
+	{
+		tag: "Headline",
+		id: "headline.xmp",
+		key: "headline",
+		label: "Headline (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "AuthorsPosition",
+		id: "author.title.xmp",
+		key: "author.title",
+		label: "By-line title (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "AUTHOR_IDENTITY" },
+	},
+	{
+		tag: "Credit",
+		id: "credit.xmp",
+		key: "credit",
+		label: "Credit (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Source",
+		id: "source.xmp",
+		key: "source",
+		label: "Source (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "State",
+		id: "location.state.xmp",
+		key: "location.state",
+		label: "Province/state (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Country",
+		id: "location.country.xmp",
+		key: "location.country",
+		label: "Country (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Location",
+		id: "location.sublocation.xmp",
+		key: "location.sublocation",
+		label: "Sub-location (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "CountryCode",
+		id: "location.countryCode.xmp",
+		key: "location.countryCode",
+		label: "Country code (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "ContactInfo",
+		id: "contact.xmp",
+		key: "contact",
+		label: "Contact (XMP)",
+		category: "privacy",
+		risk: { severity: "high", code: "AUTHOR_IDENTITY" },
+	},
 ];
 
 const SERIAL_PATTERN = /serialnumber/i;
@@ -302,11 +374,12 @@ function pushSerialEntries(
 		if (value === undefined) {
 			continue;
 		}
+		const lens = /^lensserial/i.test(name);
 		entries.push({
 			id: `device.serial.${name}`,
 			category: "privacy",
-			key: "device.serial",
-			label: "Device serial number",
+			key: lens ? "device.lensSerial" : "device.serial",
+			label: lens ? "Lens serial number" : "Device serial number",
 			value,
 			risk: { severity: "high", code: "DEVICE_SERIAL" },
 		});

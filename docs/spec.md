@@ -271,8 +271,8 @@ nearest-neighbor lookup.
 ## Non-goals (v1)
 
 - Accounts, persistence, server-side anything for user files.
-- Metadata *editing* (only viewing and removal).
 - Video and RAW formats.
+- Editing of container-level or opaque fields: embedded thumbnails, unknown chunks/segments, C2PA packets, raw profile blobs, PDF annotations/form objects, DOCX comment/revision text, and embedded-image metadata.
 
 ## State
 

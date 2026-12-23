@@ -64,5 +64,39 @@ describe("resolveEditableKey", () => {
 		expect(isEditableKey("timestamp.creation")).toBe(false);
 		expect(isEditableKey("creator")).toBe(false);
 		expect(isEditableKey("")).toBe(false);
+		expect(isEditableKey("custom.Company")).toBe(true);
+	});
+
+	it("expands all simple fields per format", () => {
+		expect(resolveEditableKey("jpeg", "keywords")).toBe("subject");
+		expect(resolveEditableKey("jpeg", "device.make")).toBe("device.make");
+		expect(resolveEditableKey("jpeg", "device.lensSerial")).toBe(
+			"device.lensSerial",
+		);
+		expect(resolveEditableKey("webp", "location.city")).toBe("location.city");
+		expect(resolveEditableKey("jpeg", "comment")).toBe("comment");
+		expect(resolveEditableKey("webp", "comment")).toBeNull();
+		expect(resolveEditableKey("png", "disclaimer")).toBe("disclaimer");
+		expect(resolveEditableKey("pdf", "software.creator")).toBe(
+			"software.creator",
+		);
+		expect(resolveEditableKey("pdf", "software.producer")).toBe(
+			"software.producer",
+		);
+		expect(resolveEditableKey("docx", "lastModifiedBy")).toBe("lastModifiedBy");
+		expect(resolveEditableKey("docx", "company")).toBe("company");
+		expect(resolveEditableKey("docx", "hyperlinkBase")).toBe("hyperlinkBase");
+	});
+
+	it("resolves dynamic custom properties from entry ids", () => {
+		expect(resolveEditableKey("pdf", "custom", "custom.Company")).toBe(
+			"custom.Company",
+		);
+		expect(resolveEditableKey("docx", "custom", "custom.Client")).toBe(
+			"custom.Client",
+		);
+		expect(resolveEditableKey("jpeg", "custom", "custom.Company")).toBeNull();
+		expect(resolveEditableKey("pdf", "custom", "custom.")).toBeNull();
+		expect(resolveEditableKey("pdf", "custom")).toBeNull();
 	});
 });

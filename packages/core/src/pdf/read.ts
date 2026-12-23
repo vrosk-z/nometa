@@ -225,7 +225,7 @@ export const INFO_FIELDS: InfoField[] = [
 	},
 	{
 		id: "software.creator",
-		key: "software",
+		key: "software.creator",
 		label: "Creator (application)",
 		infoName: "Creator",
 		category: "privacy",
@@ -234,7 +234,7 @@ export const INFO_FIELDS: InfoField[] = [
 	},
 	{
 		id: "software.producer",
-		key: "software",
+		key: "software.producer",
 		label: "Producer",
 		infoName: "Producer",
 		category: "privacy",

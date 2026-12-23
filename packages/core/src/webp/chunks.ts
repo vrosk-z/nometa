@@ -115,6 +115,8 @@ export function parseWebp(bytes: Uint8Array): WebpStructure {
 
 /** VP8X flags byte: EXIF flag bit (payload byte 0, bit 3). */
 export const VP8X_FLAG_EXIF = 0x08;
+/** VP8X flags byte: XMP flag bit (payload byte 0, bit 2). */
+export const VP8X_FLAG_XMP = 0x04;
 
 /**
  * Chunks kept verbatim by the allow-list. Everything not listed here is
@@ -238,26 +240,43 @@ function buildVp8xPayload(
 }
 
 /**
- * Append a raw-TIFF EXIF chunk to a valid stripped WebP and set the VP8X EXIF
- * feature flag. If the file has no VP8X (simple lossy/lossless), a VP8X is
- * created from the primary bitstream's canvas size and inserted right after
+ * Append EXIF and/or XMP chunks to a valid stripped WebP and set the matching
+ * VP8X feature flags. If the file has no VP8X (simple lossy/lossless), a VP8X
+ * is created from the primary bitstream's canvas size and inserted right after
  * the 12-byte RIFF header. Fixes the RIFF size field for the new length.
  */
-export function embedExifChunk(
+export function embedExifAndXmpChunks(
 	bytes: Uint8Array,
-	tiff: Uint8Array,
+	tiff: Uint8Array | undefined,
+	xmp: Uint8Array | undefined,
 ): Uint8Array {
-	const exifChunk = buildChunk("EXIF", tiff);
+	const appended: Uint8Array[] = [];
+	let flags = 0;
+	if (tiff) {
+		appended.push(buildChunk("EXIF", tiff));
+		flags |= VP8X_FLAG_EXIF;
+	}
+	if (xmp) {
+		appended.push(buildChunk("XMP ", xmp));
+		flags |= VP8X_FLAG_XMP;
+	}
+	if (appended.length === 0) {
+		return bytes;
+	}
+	const appendLength = appended.reduce((sum, c) => sum + c.length, 0);
 	const structure = parseWebp(bytes);
 	const vp8x = structure.chunks.find((c) => c.fourcc === "VP8X");
 
 	let out: Uint8Array;
 	if (vp8x) {
-		out = new Uint8Array(bytes.length + exifChunk.length);
+		out = new Uint8Array(bytes.length + appendLength);
 		out.set(bytes, 0);
-		out.set(exifChunk, bytes.length);
-		out[vp8x.payloadStart] =
-			(out[vp8x.payloadStart] as number) | VP8X_FLAG_EXIF;
+		let pos = bytes.length;
+		for (const chunk of appended) {
+			out.set(chunk, pos);
+			pos += chunk.length;
+		}
+		out[vp8x.payloadStart] = (out[vp8x.payloadStart] as number) | flags;
 	} else {
 		const primary = structure.chunks.find(
 			(c) => c.fourcc === "VP8 " || c.fourcc === "VP8L",
@@ -271,16 +290,19 @@ export function embedExifChunk(
 		const { width, height } = canvasSize(bytes, primary);
 		const vp8xChunk = buildChunk(
 			"VP8X",
-			buildVp8xPayload(VP8X_FLAG_EXIF, width, height),
+			buildVp8xPayload(flags, width, height),
 		);
-		out = new Uint8Array(bytes.length + vp8xChunk.length + exifChunk.length);
+		out = new Uint8Array(bytes.length + vp8xChunk.length + appendLength);
 		out.set(bytes.subarray(0, 12), 0); // RIFF/WEBP header
 		let pos = 12;
 		out.set(vp8xChunk, pos);
 		pos += vp8xChunk.length;
 		out.set(bytes.subarray(12), pos); // remaining original chunks
 		pos += bytes.length - 12;
-		out.set(exifChunk, pos);
+		for (const chunk of appended) {
+			out.set(chunk, pos);
+			pos += chunk.length;
+		}
 	}
 
 	new DataView(out.buffer, out.byteOffset, out.byteLength).setUint32(
@@ -289,4 +311,11 @@ export function embedExifChunk(
 		true,
 	);
 	return out;
+}
+
+export function embedExifChunk(
+	bytes: Uint8Array,
+	tiff: Uint8Array,
+): Uint8Array {
+	return embedExifAndXmpChunks(bytes, tiff, undefined);
 }

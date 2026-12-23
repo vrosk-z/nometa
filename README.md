@@ -30,7 +30,7 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 - Single-file or batch drag-and-drop workspace; batch results download as one ZIP
 - Plain-language risk explanations alongside the raw tag list
 - Offline GPS map built from bundled Natural Earth outlines and a GeoNames subset (no external tile or geocoding requests)
-- Inline editor for author, copyright, description, timestamps, GPS, and document title/subject/keywords
+- Inline editor for every simple metadata field: camera/device make/model/lens/serials and software; author, copyright, title, subject/keywords, headline, credit, source, contact, location, timestamps, GPS; image comment/disclaimer; PDF creator/producer and custom Info keys; DOCX core/extended/custom properties
 - Before/after diff receipt verified by re-scanning the cleaned bytes
 - Stateless REST API (`/api/v1/inspect`, `/api/v1/clean`) powered by `@nometa/core`
 - i18n `ru/en`, theme `light/dark`

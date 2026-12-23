@@ -12,14 +12,49 @@ export type Awaitable<T> = T | Promise<T>;
 /** Fields a caller may write back into a file via `edit()`. */
 export type EditableKey =
 	| "author.name"
+	| "author.title"
 	| "author.copyright"
 	| "description"
-	| "timestamp.original"
-	| "timestamp.modified"
-	| "gps.position" // value: "lat,lon" signed decimals
-	| "title" // document formats only
+	| "title"
 	| "subject"
-	| "keywords";
+	| "keywords"
+	| "headline"
+	| "credit"
+	| "source"
+	| "contact"
+	| "comment"
+	| "disclaimer"
+	| "device.make"
+	| "device.model"
+	| "device.lens"
+	| "device.serial"
+	| "device.lensSerial"
+	| "software"
+	| "software.creator"
+	| "software.producer"
+	| "gps.position" // value: "lat,lon" signed decimals
+	| "timestamp.original"
+	| "timestamp.digitized"
+	| "timestamp.modified"
+	| "timestamp.created"
+	| "location.city"
+	| "location.sublocation"
+	| "location.state"
+	| "location.country"
+	| "location.countryCode"
+	| "lastModifiedBy"
+	| "revision"
+	| "lastPrinted"
+	| "category"
+	| "contentStatus"
+	| "company"
+	| "manager"
+	| "application"
+	| "appVersion"
+	| "totalTime"
+	| "template"
+	| "hyperlinkBase"
+	| `custom.${string}`;
 
 /** A single field to write. `value` is always a string; format writers parse it. */
 export interface FieldEdit {

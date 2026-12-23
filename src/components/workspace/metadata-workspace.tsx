@@ -127,9 +127,19 @@ const ENTRY_LABEL_KEYS: Record<string, string> = {
 	"device.make": "deviceMake",
 	"device.model": "deviceModel",
 	"device.lens": "deviceLens",
+	"device.serial": "deviceSerial",
+	"device.lensSerial": "deviceLensSerial",
 	software: "software",
+	"software.creator": "softwareCreator",
+	"software.producer": "softwareProducer",
 	"author.name": "authorName",
+	"author.title": "authorTitle",
 	"author.copyright": "authorCopyright",
+	headline: "headline",
+	credit: "credit",
+	source: "source",
+	contact: "contact",
+	disclaimer: "disclaimer",
 	"timestamp.original": "timestampOriginal",
 	"timestamp.digitized": "timestampDigitized",
 	"timestamp.modified": "timestampModified",
@@ -137,8 +147,14 @@ const ENTRY_LABEL_KEYS: Record<string, string> = {
 	"timestamp.creation": "timestampCreation",
 	"timestamp.modification": "timestampModification",
 	"location.city": "locationCity",
+	"location.sublocation": "locationSublocation",
+	"location.state": "locationState",
+	"location.country": "locationCountry",
+	"location.countryCode": "locationCountryCode",
 	"gps.position": "gpsPosition",
-	"device.serial": "deviceSerial",
+	category: "category",
+	contentStatus: "contentStatus",
+	hyperlinkBase: "hyperlinkBase",
 	"thumbnail.embedded": "thumbnailEmbedded",
 	orientation: "orientation",
 	icc: "icc",
@@ -375,7 +391,7 @@ function gpsCoordinates(entry: Entry): [number, number] | null {
 
 function editableKey(format: Format, entry: Entry): EditableKey | null {
 	if (entry.category !== "privacy") return null;
-	return resolveEditableKey(format, entry.key);
+	return resolveEditableKey(format, entry.key, entry.id);
 }
 
 function EntryRow({
@@ -413,7 +429,7 @@ function EntryRow({
 	const formatHint =
 		key === "gps.position"
 			? t("editor.gpsHint")
-			: key?.startsWith("timestamp.")
+			: key?.startsWith("timestamp.") || key === "lastPrinted"
 				? t("editor.dateHint")
 				: null;
 	useEffect(() => {

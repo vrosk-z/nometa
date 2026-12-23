@@ -54,16 +54,10 @@ export function verifyDocx(cleaned: Uint8Array): VerifyResult {
 		(e) => e.category === "privacy" && identityKeys.has(e.key),
 	);
 
-	// Structural belt-and-braces: these parts must not exist at all.
-	if (PART.custom in files) {
-		leftovers.push({
-			id: "verify.custom",
-			category: "privacy",
-			key: "custom",
-			label: "docProps/custom.xml still present",
-			value: "present",
-		});
-	}
+	// Structural belt-and-braces: these parts must not exist at all. custom.xml
+	// is validated through the entry scan above (its properties surface as
+	// privacy entries with key "custom") because edit() may legitimately
+	// recreate custom.xml with user-requested properties.
 	if (PART.people in files) {
 		leftovers.push({
 			id: "verify.people",
