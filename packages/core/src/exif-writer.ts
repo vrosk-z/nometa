@@ -259,16 +259,83 @@ const IMAGE_KEYS = new Set<EditableKey>([
 	"gps.position",
 ]);
 
-const EXIF_DATE = /^\d{4}:\d{2}:\d{2} \d{2}:\d{2}:\d{2}$/;
+const EXIF_DATE = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
+const ISO_DATE =
+	/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+function isLeapYear(year: number): boolean {
+	return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function daysInMonth(year: number, month: number): number {
+	if (month === 2) {
+		return isLeapYear(year) ? 29 : 28;
+	}
+	return [4, 6, 9, 11].includes(month) ? 30 : 31;
+}
+
+function assertValidDateTime(
+	key: EditableKey,
+	value: string,
+	year: number,
+	month: number,
+	day: number,
+	hour: number,
+	minute: number,
+	second: number,
+): void {
+	const valid =
+		month >= 1 &&
+		month <= 12 &&
+		day >= 1 &&
+		day <= daysInMonth(year, month) &&
+		hour >= 0 &&
+		hour <= 23 &&
+		minute >= 0 &&
+		minute <= 59 &&
+		second >= 0 &&
+		second <= 59;
+	if (!valid) {
+		throw new CoreError(
+			"INVALID_EDIT_VALUE",
+			`Value for "${key}" is not a valid date: ${value}`,
+		);
+	}
+}
 
 /**
  * Normalize a date value to the EXIF "YYYY:MM:DD HH:MM:SS" form. Accepts either
- * that native EXIF form or any ISO 8601 string (converted in UTC). Throws
- * INVALID_EDIT_VALUE naming the offending key when the value is unparseable.
+ * that native EXIF form or any ISO 8601 string (converted in UTC). Rejects
+ * impossible calendar dates/times (e.g. month 13 or Feb 30) before Date can
+ * normalize them. Throws INVALID_EDIT_VALUE naming the offending key.
  */
 export function toExifDateTime(key: EditableKey, value: string): string {
-	if (EXIF_DATE.test(value)) {
+	const exifMatch = EXIF_DATE.exec(value);
+	if (exifMatch) {
+		assertValidDateTime(
+			key,
+			value,
+			Number(exifMatch[1]),
+			Number(exifMatch[2]),
+			Number(exifMatch[3]),
+			Number(exifMatch[4]),
+			Number(exifMatch[5]),
+			Number(exifMatch[6]),
+		);
 		return value;
+	}
+	const isoMatch = ISO_DATE.exec(value);
+	if (isoMatch) {
+		assertValidDateTime(
+			key,
+			value,
+			Number(isoMatch[1]),
+			Number(isoMatch[2]),
+			Number(isoMatch[3]),
+			isoMatch[4] === undefined ? 0 : Number(isoMatch[4]),
+			isoMatch[5] === undefined ? 0 : Number(isoMatch[5]),
+			isoMatch[6] === undefined ? 0 : Number(isoMatch[6]),
+		);
 	}
 	const date = new Date(value);
 	if (Number.isNaN(date.getTime())) {

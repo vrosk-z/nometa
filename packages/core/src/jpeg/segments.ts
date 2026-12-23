@@ -24,13 +24,23 @@ export interface Segment {
 
 /**
  * Parsed JPEG structure. `segments` covers SOI through the last header segment
- * before SOS. `scanStart..scanEnd` is the opaque tail (SOS marker, its header,
- * entropy-coded scan data, and EOI) that must never be modified.
+ * before SOS. `scanStart..scanEnd` is the preserved scan region (SOS marker,
+ * its header, entropy-coded scan data, inter-scan segments, and the terminating
+ * EOI when present). `trailingStart..bytes.length` is anything appended after
+ * that EOI; it is parsed separately so clean can remove it and report it.
  */
 export interface JpegStructure {
 	segments: Segment[];
 	scanStart: number;
 	scanEnd: number;
+	/** True when a real EOI terminates the scan region. */
+	hasEoi: boolean;
+	/** Byte offset immediately after the terminating EOI, or EOF without one. */
+	trailingStart: number;
+	/** Marker-like segments found after EOI (absolute offsets). */
+	trailingSegments: Segment[];
+	/** Unparseable trailing bytes after any trailing segments, if present. */
+	trailingResidue: { start: number; end: number } | null;
 }
 
 const SOI = 0xd8;
@@ -83,6 +93,181 @@ function isStandalone(code: number): boolean {
 	return code === TEM || (code >= 0xd0 && code <= 0xd7);
 }
 
+const EOI_CODE = 0xd9;
+const SOI_CODE = 0xd8;
+const SOS_CODE = 0xda;
+
+/**
+ * Skip a length-bearing marker segment after its code byte was consumed.
+ * `pos` points at the 2-byte length field. Returns the end offset, or null on
+ * truncation/invalid length.
+ */
+function skipMarkerSegment(bytes: Uint8Array, pos: number): number | null {
+	if (pos + 2 > bytes.length) {
+		return null;
+	}
+	const segLen = ((bytes[pos] as number) << 8) | (bytes[pos + 1] as number);
+	if (segLen < 2) {
+		return null;
+	}
+	const end = pos + segLen;
+	return end > bytes.length ? null : end;
+}
+
+/**
+ * Walk marker-aware from the first SOS and return the offset just after the
+ * first real EOI, or null when none is present. Entropy data skips FF00
+ * stuffing and RST markers; length-bearing markers (including further SOS
+ * scans and DHT/DQT between scans) have their payload skipped, so FF D9 bytes
+ * inside a segment payload are never mistaken for EOI.
+ */
+export function findScanEoiEnd(bytes: Uint8Array, from: number): number | null {
+	let pos = from;
+	let inScan = false;
+	while (pos < bytes.length) {
+		let code: number;
+		if (inScan) {
+			const ff = bytes.indexOf(0xff, pos);
+			if (ff === -1) {
+				return null;
+			}
+			let p = ff;
+			while (p < bytes.length && bytes[p] === 0xff) {
+				p += 1;
+			}
+			if (p >= bytes.length) {
+				return null;
+			}
+			code = bytes[p] as number;
+			pos = p + 1;
+			if (code === 0x00 || (code >= 0xd0 && code <= 0xd7)) {
+				continue;
+			}
+		} else {
+			if (bytes[pos] !== 0xff) {
+				return null;
+			}
+			let p = pos;
+			while (p < bytes.length && bytes[p] === 0xff) {
+				p += 1;
+			}
+			if (p >= bytes.length) {
+				return null;
+			}
+			code = bytes[p] as number;
+			pos = p + 1;
+			if (code === 0x00 || isStandalone(code)) {
+				continue;
+			}
+		}
+
+		if (code === EOI_CODE) {
+			return pos;
+		}
+		if (isStandalone(code)) {
+			continue;
+		}
+		const next = skipMarkerSegment(bytes, pos);
+		if (next === null) {
+			return null;
+		}
+		pos = next;
+		inScan = code === SOS_CODE;
+	}
+	return null;
+}
+
+/** Marker-name helper shared with trailing parsing. */
+function pushSegment(
+	segments: Segment[],
+	runStart: number,
+	codeIndex: number,
+	code: number,
+	hasLength: boolean,
+	end: number,
+): void {
+	segments.push({
+		marker: code,
+		name: markerName(code),
+		start: runStart,
+		end,
+		hasLength,
+		dataStart: hasLength ? codeIndex + 3 : end,
+		dataEnd: end,
+	});
+}
+
+/**
+ * Parse marker-like segments appended after the image's EOI. Invalid or
+ * non-marker bytes simply become the trailing residue; this never throws.
+ */
+function parseTrailing(
+	bytes: Uint8Array,
+	start: number,
+): {
+	segments: Segment[];
+	residue: { start: number; end: number } | null;
+} {
+	const len = bytes.length;
+	const segments: Segment[] = [];
+	let p = start;
+	while (p < len) {
+		if (bytes[p] !== 0xff) {
+			break;
+		}
+		const runStart = p;
+		let q = runStart;
+		while (q < len && bytes[q] === 0xff) {
+			q += 1;
+		}
+		if (q >= len) {
+			break;
+		}
+		const code = bytes[q] as number;
+		if (code === 0x00) {
+			break;
+		}
+		if (code === SOI_CODE || code === EOI_CODE || isStandalone(code)) {
+			const end = q + 1;
+			pushSegment(segments, runStart, q, code, false, end);
+			p = end;
+			continue;
+		}
+		const end = skipMarkerSegment(bytes, q + 1);
+		if (end === null) {
+			break;
+		}
+		pushSegment(segments, runStart, q, code, true, end);
+		p = end;
+		if (code === SOS_CODE) {
+			// Entropy-coded data follows a trailing SOS; stop segment walking.
+			break;
+		}
+	}
+	return {
+		segments,
+		residue: p < len ? { start: p, end: len } : null,
+	};
+}
+
+/**
+ * True for a metadata-free standard JFIF APP0 segment: exactly the 14-byte
+ * `JFIF\0` header with no embedded thumbnail or extra payload.
+ */
+export function isPlainJfifApp0(
+	bytes: Uint8Array,
+	seg: { dataStart: number; dataEnd: number },
+): boolean {
+	const payloadLength = seg.dataEnd - seg.dataStart;
+	if (payloadLength !== 14) {
+		return false;
+	}
+	if (!payloadStartsWith(bytes, seg, "JFIF\0")) {
+		return false;
+	}
+	return bytes[seg.dataStart + 12] === 0 && bytes[seg.dataStart + 13] === 0;
+}
+
 /**
  * Walk the JPEG marker stream byte-exactly. Never touches scan data. Any
  * structural defect throws a {@link CoreError} with a machine code rather than
@@ -129,8 +314,31 @@ export function parseJpeg(bytes: Uint8Array): JpegStructure {
 		const code = bytes[q] as number;
 
 		if (code === SOS || code === EOI) {
-			// Everything from here to EOF is opaque and preserved verbatim.
-			return { segments, scanStart: runStart, scanEnd: len };
+			if (code === EOI) {
+				const eoiEnd = q + 1;
+				const trailing = parseTrailing(bytes, eoiEnd);
+				return {
+					segments,
+					scanStart: runStart,
+					scanEnd: eoiEnd,
+					hasEoi: true,
+					trailingStart: eoiEnd,
+					trailingSegments: trailing.segments,
+					trailingResidue: trailing.residue,
+				};
+			}
+			const eoiEnd = findScanEoiEnd(bytes, runStart);
+			const scanEnd = eoiEnd ?? len;
+			const trailing = parseTrailing(bytes, scanEnd);
+			return {
+				segments,
+				scanStart: runStart,
+				scanEnd,
+				hasEoi: eoiEnd !== null,
+				trailingStart: scanEnd,
+				trailingSegments: eoiEnd === null ? [] : trailing.segments,
+				trailingResidue: eoiEnd === null ? null : trailing.residue,
+			};
 		}
 
 		if (isStandalone(code)) {

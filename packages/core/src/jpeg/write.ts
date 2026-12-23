@@ -1,3 +1,4 @@
+import { CoreError } from "../errors";
 import {
 	buildTiff,
 	exifIdentifierPrefix,
@@ -11,10 +12,50 @@ import { getOrientation, loadTags } from "./read";
 import { parseJpeg, type Segment } from "./segments";
 import { type StripResult, stripJpeg } from "./strip";
 
+/** JPEG marker length field max is 0xFFFF; payload excludes the 2-byte length. */
+const MAX_SEGMENT_PAYLOAD_BYTES = 0xffff - 2;
+const UTF8 = new TextEncoder();
+
+const EDIT_FIELD_KEYS: Array<{
+	key: string;
+	value: (fields: ImageEditFields) => string | undefined;
+}> = [
+	{ key: "author.name", value: (f) => f.artist },
+	{ key: "author.copyright", value: (f) => f.copyright },
+	{ key: "description", value: (f) => f.description },
+	{ key: "timestamp.original", value: (f) => f.dateTimeOriginal },
+	{ key: "timestamp.modified", value: (f) => f.dateTime },
+];
+
+/** Name the largest edited string field when an APP1 payload overflows. */
+function oversizedEditKey(fields: ImageEditFields): string {
+	let bestKey = "author.name";
+	let bestSize = -1;
+	for (const field of EDIT_FIELD_KEYS) {
+		const value = field.value(fields);
+		if (value === undefined) {
+			continue;
+		}
+		const size = UTF8.encode(value).byteLength;
+		if (size > bestSize) {
+			bestKey = field.key;
+			bestSize = size;
+		}
+	}
+	return bestKey;
+}
+
 /** Wrap a raw TIFF stream in a JPEG APP1 EXIF segment ("Exif\0\0" + TIFF). */
 function buildExifApp1(tiff: Uint8Array): Uint8Array {
 	const id = exifIdentifierPrefix();
-	const payload = new Uint8Array(id.length + tiff.length);
+	const payloadLength = id.length + tiff.length;
+	if (payloadLength > MAX_SEGMENT_PAYLOAD_BYTES) {
+		throw new CoreError(
+			"INVALID_EDIT_VALUE",
+			`EXIF payload exceeds the JPEG APP1 limit (${payloadLength} > ${MAX_SEGMENT_PAYLOAD_BYTES} bytes).`,
+		);
+	}
+	const payload = new Uint8Array(payloadLength);
 	payload.set(id, 0);
 	payload.set(tiff, id.length);
 
@@ -41,11 +82,18 @@ export function writeJpeg(
 	const editFields: ImageEditFields = parseImageFields(fields);
 	const orientation = getOrientation(loadTags(bytes));
 
+	const tiff = buildTiff(editFields, orientation);
+	const payloadLength = exifIdentifierPrefix().length + tiff.length;
+	if (payloadLength > MAX_SEGMENT_PAYLOAD_BYTES) {
+		throw new CoreError(
+			"INVALID_EDIT_VALUE",
+			`Value for "${oversizedEditKey(editFields)}" exceeds the JPEG APP1 segment limit (${payloadLength} > ${MAX_SEGMENT_PAYLOAD_BYTES} bytes).`,
+		);
+	}
+	const app1 = buildExifApp1(tiff);
+
 	// Base clean: drops all EXIF/XMP/etc. and (maybe) writes an orientation stub.
 	const stripped = stripJpeg(bytes, options);
-
-	const tiff = buildTiff(editFields, orientation);
-	const app1 = buildExifApp1(tiff);
 
 	// Re-walk the cleaned bytes and drop any APP1 the strip inserted (the stub);
 	// our full APP1 folds orientation in, so keeping the stub would duplicate it.
