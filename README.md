@@ -4,7 +4,7 @@ Inspect, edit, and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files in t
 
 Earlier demo built with AI assistance, UI refreshed. Published under MIT.
 
-Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
+Live demo: [meta.vrosk.duckdns.org](https://meta.vrosk.duckdns.org)
 
 <table>
 <tr>
@@ -33,7 +33,7 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 - Inline editor for every simple metadata field: camera/device make/model/lens/serials and software; author, copyright, title, subject/keywords, headline, credit, source, contact, location, timestamps, GPS; image comment/disclaimer; PDF creator/producer and custom Info keys; DOCX core/extended/custom properties
 - Before/after diff receipt verified by re-scanning the cleaned bytes
 - Stateless REST API (`/api/v1/inspect`, `/api/v1/clean`) powered by `@nometa/core`
-- i18n `ru/en`, theme `light/dark`
+- i18n `ru/en`, light/dark modes, three color themes (`orange`, `blue`, `green`; default `blue`), shareable `/#orange`, `/#blue`, `/#green` links
 
 ## Supported formats
 

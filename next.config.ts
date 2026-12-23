@@ -7,10 +7,10 @@ export type SecurityHeader = { key: string; value: string };
 
 // Pages are statically prerendered (generateStaticParams + dynamicParams =
 // false), so per-request CSP nonces are not available without forcing dynamic
-// rendering. 'unsafe-inline' covers the beforeInteractive theme bootstrap
-// Script, Next's inline RSC payload, and inline style attributes; scripts
-// still cannot load from other origins and object/embed/frame injection is
-// blocked. Revisit nonces if the pages ever become dynamic.
+// rendering. 'unsafe-inline' covers the inline theme bootstrap script, Next's
+// inline RSC payload, and inline style attributes; scripts still cannot load
+// from other origins and object/embed/frame injection is blocked. Revisit
+// nonces if the pages ever become dynamic.
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
 	"script-src 'self' 'unsafe-inline'",

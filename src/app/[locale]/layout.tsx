@@ -1,10 +1,10 @@
 import { notFound } from "next/navigation";
-import Script from "next/script";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { routing } from "@/i18n/routing";
+import { DEFAULT_COLOR_THEME, themeBootstrapScript } from "@/lib/theme";
 import "@fontsource/golos-text/cyrillic-400.css";
 import "@fontsource/golos-text/cyrillic-500.css";
 import "@fontsource/golos-text/latin-400.css";
@@ -25,6 +25,8 @@ export function generateStaticParams() {
 
 export const dynamicParams = false;
 
+const THEME_BOOTSTRAP_SCRIPT = themeBootstrapScript();
+
 export default async function LocaleLayout({
 	children,
 	params,
@@ -38,11 +40,17 @@ export default async function LocaleLayout({
 	setRequestLocale(locale);
 
 	return (
-		<html lang={locale} data-theme="dark" suppressHydrationWarning>
+		<html
+			lang={locale}
+			data-theme="dark"
+			data-color={DEFAULT_COLOR_THEME}
+			suppressHydrationWarning
+		>
 			<head>
-				<Script id="theme-init" strategy="beforeInteractive">
-					{`try{const stored=localStorage.getItem("theme");const theme=stored==="dark"||stored==="light"?stored:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=theme}catch{}`}
-				</Script>
+				{/* Default Graphite Blue dark canvas; SiteHeader syncs it to --canvas. */}
+				<meta name="theme-color" content="#0e1114" />
+				{/* Parser-blocking inline script applies stored/hash appearance before paint. */}
+				<script id="theme-init">{THEME_BOOTSTRAP_SCRIPT}</script>
 			</head>
 			<body className="flex min-h-dvh flex-col bg-bg text-text antialiased">
 				<NextIntlClientProvider>

@@ -318,4 +318,4 @@ nearest-neighbor lookup.
       API-route suite and negative verify oracles; live systemd demo on :3100.
       NO cloud deploy by owner decision.
 - [x] Published to GitHub (`vrosk-z/nometa`) with live demo at
-      `https://meta.xook.duckdns.org`.
+      `https://meta.vrosk.duckdns.org`.

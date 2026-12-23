@@ -6,7 +6,12 @@
 		"faq": "Вопросы",
 		"themeToggleDark": "Переключить на тёмную тему",
 		"themeToggleLight": "Переключить на светлую тему",
-		"languageSelector": "Язык. Текущий язык: русский"
+		"languageSelector": "Язык. Текущий язык: русский",
+		"colorThemeGroup": "Цветовая тема",
+		"colorThemeAria": "Цветовая тема: {color}",
+		"colorOrange": "Оранжевая",
+		"colorBlue": "Синяя",
+		"colorGreen": "Зелёная"
 	},
 	"Footer": {
 		"productName": "NoMeta by vrosk",

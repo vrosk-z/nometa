@@ -6,7 +6,12 @@
 		"faq": "FAQ",
 		"themeToggleDark": "Switch to dark theme",
 		"themeToggleLight": "Switch to light theme",
-		"languageSelector": "Language. Current language: English"
+		"languageSelector": "Language. Current language: English",
+		"colorThemeGroup": "Color theme",
+		"colorThemeAria": "Color theme: {color}",
+		"colorOrange": "Orange",
+		"colorBlue": "Blue",
+		"colorGreen": "Green"
 	},
 	"Footer": {
 		"productName": "NoMeta by vrosk",

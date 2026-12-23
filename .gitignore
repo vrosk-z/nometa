@@ -22,6 +22,7 @@ node_modules/
 
 # local spikes and screenshots
 /.spike/
+/local/
 
 # misc
 .DS_Store

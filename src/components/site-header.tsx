@@ -1,49 +1,111 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-
-type Theme = "dark" | "light";
+import {
+	COLOR_STORAGE_KEY,
+	COLOR_THEMES,
+	type ColorTheme,
+	DEFAULT_COLOR_THEME,
+	isColorTheme,
+	isPolarity,
+	type Polarity,
+	THEME_STORAGE_KEY,
+} from "@/lib/theme";
 
 const themeMediaQuery = "(prefers-color-scheme: dark)";
 
-function readStoredTheme(): Theme | null {
+const COLOR_LABEL_KEYS: Record<
+	ColorTheme,
+	"colorOrange" | "colorBlue" | "colorGreen"
+> = {
+	orange: "colorOrange",
+	blue: "colorBlue",
+	green: "colorGreen",
+};
+
+function readStoredTheme(): Polarity | null {
 	try {
-		const stored = localStorage.getItem("theme");
-		return stored === "dark" || stored === "light" ? stored : null;
+		const stored = localStorage.getItem(THEME_STORAGE_KEY);
+		return stored !== null && isPolarity(stored) ? stored : null;
 	} catch {
 		return null;
 	}
 }
 
-function currentTheme(): Theme {
+function readStoredColor(): ColorTheme | null {
+	try {
+		const stored = localStorage.getItem(COLOR_STORAGE_KEY);
+		return stored !== null && isColorTheme(stored) ? stored : null;
+	} catch {
+		return null;
+	}
+}
+
+function currentTheme(): Polarity {
 	return document.documentElement.dataset.theme === "light" ? "light" : "dark";
 }
 
-function subscribeToTheme(onStoreChange: () => void): () => void {
+function currentColor(): ColorTheme {
+	const color = document.documentElement.dataset.color;
+	return color !== undefined && isColorTheme(color)
+		? color
+		: DEFAULT_COLOR_THEME;
+}
+
+function setStoredTheme(theme: Polarity): void {
+	try {
+		localStorage.setItem(THEME_STORAGE_KEY, theme);
+	} catch {
+		// Storage can be unavailable in restricted contexts.
+	}
+}
+
+function setStoredColor(color: ColorTheme): void {
+	try {
+		localStorage.setItem(COLOR_STORAGE_KEY, color);
+	} catch {
+		// Storage can be unavailable in restricted contexts.
+	}
+}
+
+function applyColor(color: ColorTheme): void {
+	setStoredColor(color);
+	document.documentElement.dataset.color = color;
+}
+
+function subscribeToAppearance(onStoreChange: () => void): () => void {
+	const root = document.documentElement;
 	const media = window.matchMedia(themeMediaQuery);
-	const expectedTheme = (): Theme =>
-		readStoredTheme() ?? (media.matches ? "dark" : "light");
-	const observer = new MutationObserver(() => {
-		// Next.js re-applies the [locale] layout's default data-theme="dark" on
-		// locale switches; restore the saved or OS theme before paint.
-		const expected = expectedTheme();
-		if (document.documentElement.dataset.theme !== expected) {
-			document.documentElement.dataset.theme = expected;
-			return;
+	const syncAttributes = (): boolean => {
+		let repaired = false;
+		const nextTheme = readStoredTheme() ?? (media.matches ? "dark" : "light");
+		if (root.dataset.theme !== nextTheme) {
+			root.dataset.theme = nextTheme;
+			repaired = true;
 		}
+		const nextColor = readStoredColor() ?? DEFAULT_COLOR_THEME;
+		if (root.dataset.color !== nextColor) {
+			root.dataset.color = nextColor;
+			repaired = true;
+		}
+		return repaired;
+	};
+	const observer = new MutationObserver(() => {
+		// Next.js re-applies the [locale] layout defaults on locale switches;
+		// restore the saved or OS appearance before notifying subscribers.
+		if (syncAttributes()) return;
 		onStoreChange();
 	});
-	observer.observe(document.documentElement, {
+	observer.observe(root, {
 		attributes: true,
-		attributeFilter: ["data-theme"],
+		attributeFilter: ["data-theme", "data-color"],
 	});
+	syncAttributes();
 	const handleMediaChange = () => {
-		const stored = readStoredTheme();
-		if (!stored) {
-			document.documentElement.dataset.theme = media.matches ? "dark" : "light";
+		if (readStoredTheme() === null) {
+			root.dataset.theme = media.matches ? "dark" : "light";
 		}
 		onStoreChange();
 	};
@@ -54,8 +116,12 @@ function subscribeToTheme(onStoreChange: () => void): () => void {
 	};
 }
 
-function serverTheme(): Theme {
+function serverTheme(): Polarity {
 	return "dark";
+}
+
+function serverColor(): ColorTheme {
+	return DEFAULT_COLOR_THEME;
 }
 
 export function SiteHeader() {
@@ -64,18 +130,44 @@ export function SiteHeader() {
 	const pathname = usePathname();
 	const router = useRouter();
 	const theme = useSyncExternalStore(
-		subscribeToTheme,
+		subscribeToAppearance,
 		currentTheme,
 		serverTheme,
 	);
-	const nextTheme: Theme = theme === "dark" ? "light" : "dark";
+	const color = useSyncExternalStore(
+		subscribeToAppearance,
+		currentColor,
+		serverColor,
+	);
+	const nextTheme: Polarity = theme === "dark" ? "light" : "dark";
+
+	useEffect(() => {
+		const root = document.documentElement;
+		const syncThemeColor = () => {
+			const canvas = getComputedStyle(root).getPropertyValue("--canvas").trim();
+			if (!canvas) return;
+			const existing = document.querySelector('meta[name="theme-color"]');
+			const meta =
+				existing instanceof HTMLMetaElement
+					? existing
+					: document.createElement("meta");
+			if (!(existing instanceof HTMLMetaElement)) {
+				meta.name = "theme-color";
+				document.head.append(meta);
+			}
+			meta.content = canvas;
+		};
+		syncThemeColor();
+		const observer = new MutationObserver(syncThemeColor);
+		observer.observe(root, {
+			attributes: true,
+			attributeFilter: ["data-theme", "data-color"],
+		});
+		return () => observer.disconnect();
+	}, []);
 
 	function toggleTheme(): void {
-		try {
-			localStorage.setItem("theme", nextTheme);
-		} catch {
-			// Ignore storage errors in restricted contexts.
-		}
+		setStoredTheme(nextTheme);
 		document.documentElement.dataset.theme = nextTheme;
 	}
 
@@ -161,19 +253,41 @@ export function SiteHeader() {
 							</button>
 						))}
 					</fieldset>
+					{/* biome-ignore lint/a11y/useSemanticElements: canonical header color switcher is a role=group div */}
+					<div
+						className="color-switch"
+						role="group"
+						aria-label={t("colorThemeGroup")}
+					>
+						{COLOR_THEMES.map((option) => (
+							<button
+								key={option}
+								type="button"
+								className="color-swatch"
+								data-color={option}
+								aria-pressed={color === option}
+								aria-label={t("colorThemeAria", {
+									color: t(COLOR_LABEL_KEYS[option]),
+								})}
+								title={t(COLOR_LABEL_KEYS[option])}
+								onClick={() => applyColor(option)}
+							>
+								<span className="color-dot" aria-hidden="true" />
+							</button>
+						))}
+					</div>
 					<button
 						type="button"
-						onClick={toggleTheme}
+						className="color-swatch theme-toggle"
 						aria-label={t(
 							nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
 						)}
-						className="flex size-8 cursor-pointer items-center justify-center rounded-small text-muted hover:bg-surface hover:text-text"
-					>
-						{theme === "dark" ? (
-							<Sun aria-hidden="true" className="size-4" />
-						) : (
-							<Moon aria-hidden="true" className="size-4" />
+						title={t(
+							nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
 						)}
+						onClick={toggleTheme}
+					>
+						<span className="color-dot theme-dot" aria-hidden="true" />
 					</button>
 				</div>
 			</div>
