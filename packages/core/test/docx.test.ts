@@ -6,6 +6,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { docxModule } from "../src/docx/index.js";
 import { CoreError } from "../src/errors.js";
+import { inspect } from "../src/index.js";
 import { CleanOptionsSchema } from "../src/report.js";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures/docx");
@@ -69,13 +70,42 @@ function allAuthors(doc: XmlDocument): string[] {
 }
 
 describe("detect", () => {
-	it("accepts a real docx and rejects non-zip / zip-without-document", () => {
+	it("accepts a real docx, recognizes a Wordprocessing package missing document.xml, and rejects non-docx", () => {
 		expect(docxModule.detect(load("core-props.docx"))).toBe(true);
 		expect(docxModule.detect(load("everything.docx"))).toBe(true);
 		expect(docxModule.detect(load("malformed/not-a-zip.bin"))).toBe(false);
+		// Content types identify WordprocessingML even though word/document.xml
+		// is absent, so inspect() reports INVALID_STRUCTURE rather than lying
+		// that the format is unsupported.
 		expect(docxModule.detect(load("malformed/zip-without-document.docx"))).toBe(
-			false,
+			true,
 		);
+	});
+
+	it("rejects generic and spreadsheet OOXML ZIPs lacking document.xml", async () => {
+		const contentTypesNs =
+			"http://schemas.openxmlformats.org/package/2006/content-types";
+		const generic = zipSync({
+			"[Content_Types].xml": strToU8(
+				`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="${contentTypesNs}"><Default Extension="xml" ContentType="application/xml"/></Types>`,
+			),
+			"readme.txt": strToU8("not an office package"),
+		});
+		const xlsx = zipSync({
+			"[Content_Types].xml": strToU8(
+				`<?xml version="1.0" encoding="UTF-8"?><Types xmlns="${contentTypesNs}"><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>`,
+			),
+			"xl/workbook.xml": strToU8("<workbook/>"),
+		});
+
+		expect(docxModule.detect(generic)).toBe(false);
+		expect(docxModule.detect(xlsx)).toBe(false);
+
+		for (const bytes of [generic, xlsx]) {
+			await expect(inspect(bytes)).rejects.toMatchObject({
+				code: "UNSUPPORTED_FORMAT",
+			});
+		}
 	});
 
 	it("does not throw on arbitrary garbage", () => {
@@ -150,14 +180,21 @@ describe("inspect", () => {
 	});
 
 	it("throws INVALID_STRUCTURE when word/document.xml is absent", async () => {
-		// inspect may throw synchronously; wrap so it surfaces as a rejection.
-		const run = async () =>
-			docxModule.inspect(load("malformed/zip-without-document.docx"));
+		const bytes = load("malformed/zip-without-document.docx");
+		// Top-level routing must recognize the package as DOCX, not reject the
+		// bytes as an unsupported signature.
+		await expect(inspect(bytes)).rejects.toMatchObject({
+			code: "INVALID_STRUCTURE",
+			message: expect.stringContaining("word/document.xml"),
+		});
+		// Direct module inspect behaves the same way.
+		const run = async () => docxModule.inspect(bytes);
 		await expect(run()).rejects.toBeInstanceOf(CoreError);
 		try {
 			await run();
 		} catch (e) {
 			expect((e as CoreError).code).toBe("INVALID_STRUCTURE");
+			expect((e as CoreError).message).toContain("word/document.xml");
 		}
 	});
 });

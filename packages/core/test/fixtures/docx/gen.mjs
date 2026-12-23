@@ -477,10 +477,13 @@ write("clean.docx", {
 	console.log("wrote malformed/not-a-zip.bin");
 }
 
-// malformed/zip-without-document.docx (valid zip, no word/document.xml)
+// malformed/zip-without-document.docx (valid Wordprocessing OPC package with
+// its declared word/document.xml part missing)
 write("malformed/zip-without-document.docx", {
-	"[Content_Types].xml": contentTypes([]),
-	"_rels/.rels": relationships([]),
+	"[Content_Types].xml": contentTypes(["document"]),
+	"_rels/.rels": relationships([
+		{ id: "rId1", type: REL_TYPE.officeDocument, target: "word/document.xml" },
+	]),
 	"readme.txt": "no word/document.xml here",
 });
 

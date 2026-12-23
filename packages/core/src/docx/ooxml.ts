@@ -113,6 +113,30 @@ export function readPackage(bytes: Uint8Array): Unzipped {
 	return files;
 }
 
+/**
+ * True when `[Content_Types].xml` declares a WordprocessingML part (e.g. the
+ * main document or template). Lets detection recognize a Wordprocessing package
+ * even when its `word/document.xml` member is missing, so the caller reports
+ * INVALID_STRUCTURE instead of UNSUPPORTED_FORMAT.
+ */
+export function contentTypesIdentifyWordprocessing(part: Uint8Array): boolean {
+	const doc = parseXml(part);
+	const prefix =
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.";
+	for (const el of allElements(doc)) {
+		if (el.namespaceURI !== NS.ct) {
+			continue;
+		}
+		if (el.localName !== "Override" && el.localName !== "Default") {
+			continue;
+		}
+		if ((el.getAttribute("ContentType") ?? "").startsWith(prefix)) {
+			return true;
+		}
+	}
+	return false;
+}
+
 /** Parse a part's bytes into a DOM document, stopping on the first hard error. */
 export function parseXml(part: Uint8Array): XmlDocument {
 	return new DOMParser({ onError: onErrorStopParsing }).parseFromString(
