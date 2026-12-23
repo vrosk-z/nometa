@@ -43,9 +43,12 @@ export function verifyDocx(cleaned: Uint8Array): VerifyResult {
 		"subject",
 		"keywords",
 		"description",
+		"category",
+		"contentStatus",
 		"application",
 		"appVersion",
 		"template",
+		"hyperlinkBase",
 	]);
 	const leftovers = entries.filter(
 		(e) => e.category === "privacy" && identityKeys.has(e.key),

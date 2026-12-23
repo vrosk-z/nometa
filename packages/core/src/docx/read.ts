@@ -5,6 +5,8 @@ import type { Category, Entry, RawTag, Risk } from "../report";
 import {
 	allElements,
 	byTagNS,
+	isHeaderFooterPart,
+	isWordprocessingPart,
 	NS,
 	PART,
 	parseXml,
@@ -18,11 +20,6 @@ import {
  * `strip` to build its `removed` receipt, so the two never disagree about what
  * was present.
  */
-
-/** True for a `word/header*.xml` or `word/footer*.xml` part. */
-function isHeaderFooterPart(name: string): boolean {
-	return /^word\/(header|footer)\d*\.xml$/.test(name);
-}
 
 /** True for a `word/media/*` part. */
 function isMediaPart(name: string): boolean {
@@ -120,6 +117,22 @@ const CORE_FIELDS: CoreField[] = [
 		category: "privacy",
 		risk: { severity: "low", code: "TIMESTAMP" },
 	},
+	{
+		ns: NS.cp,
+		local: "category",
+		key: "category",
+		label: "Category",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		ns: NS.cp,
+		local: "contentStatus",
+		key: "contentStatus",
+		label: "Content status",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
 ];
 
 /** Fields in docProps/app.xml (non-namespaced extended-properties elements). */
@@ -172,17 +185,26 @@ const APP_FIELDS: CoreField[] = [
 		category: "privacy",
 		risk: { severity: "low", code: "TEMPLATE" },
 	},
+	{
+		ns: NS.ext,
+		local: "HyperlinkBase",
+		key: "hyperlinkBase",
+		label: "Hyperlink base",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
 ];
 
 function pushSimpleFields(
 	entries: Entry[],
 	part: Uint8Array | undefined,
+	partName: string,
 	fields: CoreField[],
 ): void {
 	if (!part) {
 		return;
 	}
-	const doc = parseXml(part);
+	const doc = parseXml(part, partName);
 	for (const f of fields) {
 		for (const el of byTagNS(doc, f.ns, f.local)) {
 			const value = textOf(el);
@@ -205,7 +227,7 @@ function readCustomProps(entries: Entry[], part: Uint8Array | undefined): void {
 	if (!part) {
 		return;
 	}
-	const doc = parseXml(part);
+	const doc = parseXml(part, PART.custom);
 	for (const prop of byTagNS(doc, NS.custom, "property")) {
 		const name = prop.getAttribute("name") ?? "";
 		const value = textOf(prop);
@@ -224,7 +246,7 @@ function readComments(entries: Entry[], part: Uint8Array | undefined): void {
 	if (!part) {
 		return;
 	}
-	const doc = parseXml(part);
+	const doc = parseXml(part, PART.comments);
 	for (const c of byTagNS(doc, NS.w, "comment")) {
 		const author = c.getAttributeNS(NS.w, "author") ?? "";
 		const id = c.getAttributeNS(NS.w, "id") ?? String(entries.length);
@@ -256,7 +278,7 @@ function readPeople(entries: Entry[], part: Uint8Array | undefined): void {
 	if (!part) {
 		return;
 	}
-	const doc = parseXml(part);
+	const doc = parseXml(part, PART.people);
 	for (const person of byTagNS(doc, NS.w15, "person")) {
 		const author = person.getAttributeNS(NS.w15, "author") ?? "";
 		if (author.length > 0) {
@@ -276,7 +298,8 @@ function readRsids(entries: Entry[], part: Uint8Array | undefined): void {
 	if (!part) {
 		return;
 	}
-	const doc = parseXml(part);
+	const doc = parseXml(part, PART.settings);
+	const seen = new Map<string, number>();
 	// The <w:rsids> block holds <w:rsid>/<w:rsidRoot> children, each a w:val.
 	for (const el of allElements(doc)) {
 		if (el.localName !== "rsid" && el.localName !== "rsidRoot") {
@@ -287,8 +310,10 @@ function readRsids(entries: Entry[], part: Uint8Array | undefined): void {
 		}
 		const val = el.getAttributeNS(NS.w, "val") ?? "";
 		if (val.length > 0) {
+			const count = (seen.get(val) ?? 0) + 1;
+			seen.set(val, count);
 			entries.push({
-				id: `rsid.${val}`,
+				id: count === 1 ? `rsid.${val}` : `rsid.${val}.${count}`,
 				category: "privacy",
 				key: "rsid",
 				label: "Editing-session fingerprint (rsid)",
@@ -300,17 +325,68 @@ function readRsids(entries: Entry[], part: Uint8Array | undefined): void {
 }
 
 /**
- * Collect `w:author` attributes from a WordprocessingML body part (document,
- * header, or footer). Covers w:ins, w:del, moves, and pPrChange/rPrChange - any
- * revision element carries its editor's name in w:author.
+ * Report `w:rsid*` attributes (w:rsidR, w:rsidRPr, w:rsidP, w:rsidDel,
+ * w:rsidTr, ...) anywhere in a WordprocessingML part. Word stamps these on
+ * paragraphs, runs, table cells and rows, so they are aggregated per part to
+ * keep the report readable while retaining every distinct value.
+ */
+function readRsidAttributes(
+	entries: Entry[],
+	partName: string,
+	part: Uint8Array,
+): void {
+	const doc = parseXml(part, partName);
+	const values: string[] = [];
+	const seen = new Set<string>();
+	for (const el of allElements(doc)) {
+		const attrs = el.attributes;
+		for (let i = 0; i < attrs.length; i += 1) {
+			const attr = attrs.item(i);
+			const local = attr?.localName;
+			const value = attr?.value ?? "";
+			if (
+				!local?.startsWith("rsid") ||
+				attr?.namespaceURI !== NS.w ||
+				value.length === 0
+			) {
+				continue;
+			}
+			const item = `${local}=${value}`;
+			if (!seen.has(item)) {
+				seen.add(item);
+				values.push(item);
+			}
+		}
+	}
+	if (values.length > 0) {
+		entries.push({
+			id: `rsid.attr.${partName}`,
+			category: "privacy",
+			key: "rsid",
+			label: `Editing-session fingerprint (w:rsid attributes in ${partName.replace("word/", "")})`,
+			value: values.join(", "),
+			risk: { severity: "low", code: "SESSION_FINGERPRINT" },
+		});
+	}
+}
+
+/**
+ * Collect `w:author` attributes from a WordprocessingML part (document,
+ * headers/footers, footnotes, endnotes, comments, glossary, ...). Covers w:ins,
+ * w:del, moves, and pPrChange/rPrChange - any revision element carries its
+ * editor's name in w:author. Comment authors in comments.xml are reported by
+ * readComments under their own key, so the w:comment element is skipped here.
  */
 function readTrackedChangeAuthors(
 	entries: Entry[],
 	partName: string,
 	part: Uint8Array,
 ): void {
-	const doc = parseXml(part);
+	const doc = parseXml(part, partName);
 	for (const el of allElements(doc)) {
+		if (partName === PART.comments && el.localName === "comment") {
+			continue;
+		}
 		const author = el.getAttributeNS(NS.w, "author");
 		if (author && author.length > 0) {
 			entries.push({
@@ -375,21 +451,38 @@ function readMediaExif(entries: Entry[], name: string, part: Uint8Array): void {
 export function readEntries(files: Unzipped): Entry[] {
 	const entries: Entry[] = [];
 
-	pushSimpleFields(entries, files[PART.core], CORE_FIELDS);
-	pushSimpleFields(entries, files[PART.app], APP_FIELDS);
+	pushSimpleFields(entries, files[PART.core], PART.core, CORE_FIELDS);
+	pushSimpleFields(entries, files[PART.app], PART.app, APP_FIELDS);
 	readCustomProps(entries, files[PART.custom]);
 	readComments(entries, files[PART.comments]);
 	readPeople(entries, files[PART.people]);
 	readRsids(entries, files[PART.settings]);
 
-	// Tracked-change authors: main document plus every header/footer part.
+	// Tracked-change authors: main document, headers/footers, then every other
+	// WordprocessingML part (footnotes, endnotes, comments revisions, glossary).
 	const documentPart = files[PART.document];
+	const scannedAuthors = new Set<string>();
 	if (documentPart) {
 		readTrackedChangeAuthors(entries, PART.document, documentPart);
+		scannedAuthors.add(PART.document);
 	}
 	for (const [name, part] of Object.entries(files)) {
 		if (isHeaderFooterPart(name)) {
 			readTrackedChangeAuthors(entries, name, part);
+			scannedAuthors.add(name);
+		}
+	}
+	for (const [name, part] of Object.entries(files)) {
+		if (!isWordprocessingPart(name) || scannedAuthors.has(name)) {
+			continue;
+		}
+		readTrackedChangeAuthors(entries, name, part);
+	}
+
+	// w:rsid* attributes can sit on elements in any WordprocessingML part.
+	for (const [name, part] of Object.entries(files)) {
+		if (isWordprocessingPart(name)) {
+			readRsidAttributes(entries, name, part);
 		}
 	}
 
@@ -406,13 +499,14 @@ export function readEntries(files: Unzipped): Entry[] {
 function addPropertyTags(
 	allTags: RawTag[],
 	part: Uint8Array | undefined,
+	partName: string,
 	group: "CoreProperties" | "AppProperties",
 	allowedNamespaces: ReadonlySet<string>,
 ): void {
 	if (!part) {
 		return;
 	}
-	const doc = parseXml(part);
+	const doc = parseXml(part, partName);
 	for (const element of allElements(doc)) {
 		if (!element.namespaceURI || !allowedNamespaces.has(element.namespaceURI)) {
 			continue;
@@ -431,10 +525,17 @@ function buildAllTags(files: Unzipped): RawTag[] {
 	addPropertyTags(
 		allTags,
 		files[PART.core],
+		PART.core,
 		"CoreProperties",
 		new Set([NS.dc, NS.cp]),
 	);
-	addPropertyTags(allTags, files[PART.app], "AppProperties", new Set([NS.ext]));
+	addPropertyTags(
+		allTags,
+		files[PART.app],
+		PART.app,
+		"AppProperties",
+		new Set([NS.ext]),
+	);
 	const partNames = Object.keys(files).sort();
 	allTags.push({
 		group: "Structure",

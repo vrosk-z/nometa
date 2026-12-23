@@ -5,6 +5,7 @@ import {
 	allElements,
 	byTagNS,
 	detach,
+	isWordprocessingPart,
 	NS,
 	PART,
 	parseXml,
@@ -23,11 +24,6 @@ export interface StripResult {
 /** Fixed timestamp for every repacked entry: never leak the current wall clock.
  * ZIP dates must fall in 1980-2099, so the earliest legal instant is used. */
 const FIXED_MTIME = new Date("1980-01-01T00:00:00Z");
-
-/** Body parts that carry tracked-change author attributes. */
-function isBodyPart(name: string): boolean {
-	return name === PART.document || /^word\/(header|footer)\d*\.xml$/.test(name);
-}
 
 function isMediaPart(name: string): boolean {
 	return name.startsWith("word/media/");
@@ -51,7 +47,7 @@ function removeContentTypeOverride(files: Unzipped, partPath: string): void {
 	if (!ct) {
 		return;
 	}
-	const doc = parseXml(ct);
+	const doc = parseXml(ct, PART.contentTypes);
 	const wanted = `/${partPath}`;
 	let edited = false;
 	for (const ov of byTagNS(doc, NS.ct, "Override")) {
@@ -75,7 +71,7 @@ function removeRelationship(
 	if (!rels) {
 		return;
 	}
-	const doc = parseXml(rels);
+	const doc = parseXml(rels, relsPart);
 	let edited = false;
 	for (const rel of byTagNS(doc, NS.rels, "Relationship")) {
 		const target = rel.getAttribute("Target") ?? "";
@@ -97,13 +93,66 @@ function deletePart(files: Unzipped, partPath: string, relLeaf: string): void {
 	removeRelationship(files, PART.documentRels, relLeaf);
 }
 
-/** Empty w:author and drop w:date on any revision element in a body part. */
-function scrubBodyAuthors(doc: XmlDocument): boolean {
+/**
+ * Empty w:author (and w:initials on comments) and drop w:date from every
+ * element carrying author identity; returns true if anything changed.
+ */
+function scrubAuthorAttributes(doc: XmlDocument): boolean {
 	let edited = false;
 	for (const el of allElements(doc)) {
 		if (el.getAttributeNS(NS.w, "author") !== null) {
 			el.setAttributeNS(NS.w, "w:author", "");
+			edited = true;
+		}
+		if (el.getAttributeNS(NS.w, "date") !== null) {
 			el.removeAttributeNS(NS.w, "date");
+			edited = true;
+		}
+		if (el.getAttributeNS(NS.w, "initials") !== null) {
+			el.setAttributeNS(NS.w, "w:initials", "");
+			edited = true;
+		}
+	}
+	return edited;
+}
+
+/**
+ * Remove every `w:rsid*` attribute (w:rsidR, w:rsidRPr, w:rsidP, w:rsidDel,
+ * w:rsidTr, ...) from every element; returns true if anything changed.
+ */
+function scrubRsidAttributes(doc: XmlDocument): boolean {
+	let edited = false;
+	for (const el of allElements(doc)) {
+		const attrs = el.attributes;
+		const rsidLocals: string[] = [];
+		for (let i = 0; i < attrs.length; i += 1) {
+			const attr = attrs.item(i);
+			const local = attr?.localName;
+			if (local?.startsWith("rsid") && attr?.namespaceURI === NS.w) {
+				rsidLocals.push(local);
+			}
+		}
+		for (const local of rsidLocals) {
+			el.removeAttributeNS(NS.w, local);
+			edited = true;
+		}
+	}
+	return edited;
+}
+
+/** Drop <w:rsids>/<w:rsid>/<w:rsidRoot> elements from settings.xml. */
+function scrubSettingsRsidElements(doc: XmlDocument): boolean {
+	let edited = false;
+	for (const el of allElements(doc)) {
+		if (el.namespaceURI !== NS.w) {
+			continue;
+		}
+		if (
+			el.localName === "rsids" ||
+			el.localName === "rsid" ||
+			el.localName === "rsidRoot"
+		) {
+			detach(el);
 			edited = true;
 		}
 	}
@@ -111,11 +160,13 @@ function scrubBodyAuthors(doc: XmlDocument): boolean {
 }
 
 /** Accept tracked changes: drop deletions, unwrap insertions, drop prop-changes. */
-function acceptTrackedChanges(doc: XmlDocument): void {
+function acceptTrackedChanges(doc: XmlDocument): boolean {
+	let edited = false;
 	// Deletions and moved-from ranges: remove the whole subtree.
 	for (const local of ["del", "moveFrom"]) {
 		for (const el of byTagNS(doc, NS.w, local)) {
 			detach(el);
+			edited = true;
 		}
 	}
 	// Insertions and moved-to ranges: unwrap, promoting children in place.
@@ -129,6 +180,7 @@ function acceptTrackedChanges(doc: XmlDocument): void {
 				parent.insertBefore(el.firstChild, el);
 			}
 			parent.removeChild(el);
+			edited = true;
 		}
 	}
 	// Property-change records: accepting means keeping the current property set,
@@ -136,12 +188,15 @@ function acceptTrackedChanges(doc: XmlDocument): void {
 	for (const local of ["pPrChange", "rPrChange", "tblPrChange"]) {
 		for (const el of byTagNS(doc, NS.w, local)) {
 			detach(el);
+			edited = true;
 		}
 	}
+	return edited;
 }
 
-/** Remove comment reference markers from a document body part. */
-function removeCommentRefs(doc: XmlDocument): void {
+/** Remove comment reference markers from a WordprocessingML part. */
+function removeCommentRefs(doc: XmlDocument): boolean {
+	let edited = false;
 	for (const local of [
 		"commentRangeStart",
 		"commentRangeEnd",
@@ -149,8 +204,10 @@ function removeCommentRefs(doc: XmlDocument): void {
 	]) {
 		for (const el of byTagNS(doc, NS.w, local)) {
 			detach(el);
+			edited = true;
 		}
 	}
+	return edited;
 }
 
 /** Strip identity metadata (always) and optionally comments / tracked changes. */
@@ -167,18 +224,21 @@ export function stripDocx(
 	// docProps/core.xml
 	const core = files[PART.core];
 	if (core) {
-		const doc = parseXml(core);
+		const doc = parseXml(core, PART.core);
 		blankCoreFields(doc, NS.dc, "creator");
 		blankCoreFields(doc, NS.cp, "lastModifiedBy");
 		blankCoreFields(doc, NS.cp, "revision");
-		// Descriptive props (title/subject/keywords/description) are free-text the
-		// author typed and can carry names, matter descriptions, or other identity
-		// leaks; the receipt below reports them as removed, so they must actually
-		// be blanked here rather than left for the writer's edit path to catch.
+		// Descriptive props (title/subject/keywords/description/category/
+		// contentStatus) are free-text the author typed and can carry names,
+		// matter descriptions, or other identity leaks; the receipt below reports
+		// them as removed, so they must actually be blanked here rather than left
+		// for the writer's edit path to catch.
 		blankCoreFields(doc, NS.dc, "title");
 		blankCoreFields(doc, NS.dc, "subject");
 		blankCoreFields(doc, NS.cp, "keywords");
 		blankCoreFields(doc, NS.dc, "description");
+		blankCoreFields(doc, NS.cp, "category");
+		blankCoreFields(doc, NS.cp, "contentStatus");
 		if (!options.keepTimestamps) {
 			blankCoreFields(doc, NS.dcterms, "created");
 			blankCoreFields(doc, NS.dcterms, "modified");
@@ -190,7 +250,7 @@ export function stripDocx(
 	// docProps/app.xml
 	const app = files[PART.app];
 	if (app) {
-		const doc = parseXml(app);
+		const doc = parseXml(app, PART.app);
 		blankCoreFields(doc, NS.ext, "Company");
 		blankCoreFields(doc, NS.ext, "Manager");
 		blankCoreFields(doc, NS.ext, "TotalTime");
@@ -199,6 +259,7 @@ export function stripDocx(
 		blankCoreFields(doc, NS.ext, "Application");
 		blankCoreFields(doc, NS.ext, "AppVersion");
 		blankCoreFields(doc, NS.ext, "Template");
+		blankCoreFields(doc, NS.ext, "HyperlinkBase");
 		files[PART.app] = serializeXml(doc);
 	}
 
@@ -212,51 +273,23 @@ export function stripDocx(
 		deletePart(files, PART.people, "people.xml");
 	}
 
-	// word/settings.xml -> strip rsid fingerprints
-	const settings = files[PART.settings];
-	if (settings) {
-		const doc = parseXml(settings);
-		for (const el of allElements(doc)) {
-			if (el.namespaceURI !== NS.w) {
-				continue;
-			}
-			// Drop the whole <w:rsids> block and any stray rsid* elements.
-			if (
-				el.localName === "rsids" ||
-				el.localName === "rsid" ||
-				el.localName === "rsidRoot"
-			) {
-				detach(el);
-			}
-		}
-		files[PART.settings] = serializeXml(doc);
-	}
-
-	// word/comments.xml -> blank comment authors (content kept unless removeComments)
-	const comments = files[PART.comments];
-	if (comments) {
-		const doc = parseXml(comments);
-		for (const c of byTagNS(doc, NS.w, "comment")) {
-			if (c.getAttributeNS(NS.w, "author") !== null) {
-				c.setAttributeNS(NS.w, "w:author", "");
-			}
-			c.removeAttributeNS(NS.w, "date");
-			// w:initials also carries identity.
-			if (c.getAttributeNS(NS.w, "initials") !== null) {
-				c.setAttributeNS(NS.w, "w:initials", "");
-			}
-		}
-		files[PART.comments] = serializeXml(doc);
-	}
-
-	// Body parts: blank tracked-change authors in document + headers/footers.
+	// Every WordprocessingML part: blank author identities, drop rsid attributes
+	// and settings rsid elements. Keeps content, comments and revisions intact.
 	for (const [name, part] of Object.entries(files)) {
-		if (!isBodyPart(name)) {
+		if (!isWordprocessingPart(name)) {
 			continue;
 		}
-		const doc = parseXml(part);
-		scrubBodyAuthors(doc);
-		files[name] = serializeXml(doc);
+		const doc = parseXml(part, name);
+		let edited = scrubAuthorAttributes(doc);
+		if (scrubRsidAttributes(doc)) {
+			edited = true;
+		}
+		if (name === PART.settings && scrubSettingsRsidElements(doc)) {
+			edited = true;
+		}
+		if (edited) {
+			files[name] = serializeXml(doc);
+		}
 	}
 
 	// --- CONTENT ops (consent-gated) ----------------------------------------
@@ -268,11 +301,14 @@ export function stripDocx(
 		removeContentTypeOverride(files, PART.commentsExtended);
 		removeRelationship(files, PART.documentRels, "comments.xml");
 		removeRelationship(files, PART.documentRels, "commentsExtended.xml");
-		const documentPart = files[PART.document];
-		if (documentPart) {
-			const doc = parseXml(documentPart);
-			removeCommentRefs(doc);
-			files[PART.document] = serializeXml(doc);
+		for (const [name, part] of Object.entries(files)) {
+			if (!isWordprocessingPart(name)) {
+				continue;
+			}
+			const doc = parseXml(part, name);
+			if (removeCommentRefs(doc)) {
+				files[name] = serializeXml(doc);
+			}
 		}
 	} else if (files[PART.comments]) {
 		warnings.push("COMMENTS_PRESENT");
@@ -280,12 +316,13 @@ export function stripDocx(
 
 	if (options.acceptTrackedChanges) {
 		for (const [name, part] of Object.entries(files)) {
-			if (!isBodyPart(name)) {
+			if (!isWordprocessingPart(name)) {
 				continue;
 			}
-			const doc = parseXml(part);
-			acceptTrackedChanges(doc);
-			files[name] = serializeXml(doc);
+			const doc = parseXml(part, name);
+			if (acceptTrackedChanges(doc)) {
+				files[name] = serializeXml(doc);
+			}
 		}
 	} else if (inventory.some((e) => e.key === "trackedChange.author")) {
 		warnings.push("TRACKED_CHANGES_PRESENT");

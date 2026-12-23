@@ -63,6 +63,29 @@ const MAX_ENTRY_COUNT = 5_000;
 /** ZIP local-file-header magic `PK\x03\x04`. */
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const;
 
+/** True for `word/header*.xml` or `word/footer*.xml` parts. */
+export function isHeaderFooterPart(name: string): boolean {
+	return /^word\/(header|footer)\d*\.xml$/.test(name);
+}
+
+/**
+ * True for a WordprocessingML XML part under `word/` (document, headers and
+ * footers, footnotes, endnotes, comments, glossary, settings, styles, ...).
+ * Relationship parts (`word/_rels/*.rels`) are not XML content parts.
+ */
+export function isWordprocessingPart(name: string): boolean {
+	return (
+		name.startsWith("word/") &&
+		name.endsWith(".xml") &&
+		!name.startsWith("word/_rels/")
+	);
+}
+
+/** Extract a message from an arbitrary thrown value. */
+function errorMessage(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
+}
+
 /** True when the buffer starts with the ZIP local-file-header magic. */
 export function hasZipMagic(bytes: Uint8Array): boolean {
 	if (bytes.length < ZIP_MAGIC.length) {
@@ -79,31 +102,43 @@ export function hasZipMagic(bytes: Uint8Array): boolean {
 /**
  * Unzip the whole package with a size/count guard applied from the central
  * directory *before* each member is inflated. Throws CoreError("ZIP_BOMB") when
- * a cap is exceeded and CoreError("INVALID_STRUCTURE") when the mandatory
- * `word/document.xml` part is missing.
+ * a cap is exceeded, CoreError("INVALID_STRUCTURE") when the mandatory
+ * `word/document.xml` part is missing, and CoreError("MALFORMED_INPUT") when
+ * the ZIP container or a member's deflate stream is corrupt.
  */
 export function readPackage(bytes: Uint8Array): Unzipped {
 	let total = 0;
 	let count = 0;
-	const files = unzipSync(bytes, {
-		filter: (info) => {
-			count += 1;
-			total += info.originalSize;
-			if (count > MAX_ENTRY_COUNT) {
-				throw new CoreError(
-					"ZIP_BOMB",
-					`Archive has too many entries (> ${MAX_ENTRY_COUNT}).`,
-				);
-			}
-			if (total > MAX_TOTAL_UNCOMPRESSED) {
-				throw new CoreError(
-					"ZIP_BOMB",
-					`Archive uncompressed size exceeds ${MAX_TOTAL_UNCOMPRESSED} bytes.`,
-				);
-			}
-			return true;
-		},
-	});
+	let files: Unzipped;
+	try {
+		files = unzipSync(bytes, {
+			filter: (info) => {
+				count += 1;
+				total += info.originalSize;
+				if (count > MAX_ENTRY_COUNT) {
+					throw new CoreError(
+						"ZIP_BOMB",
+						`Archive has too many entries (> ${MAX_ENTRY_COUNT}).`,
+					);
+				}
+				if (total > MAX_TOTAL_UNCOMPRESSED) {
+					throw new CoreError(
+						"ZIP_BOMB",
+						`Archive uncompressed size exceeds ${MAX_TOTAL_UNCOMPRESSED} bytes.`,
+					);
+				}
+				return true;
+			},
+		});
+	} catch (err) {
+		if (err instanceof CoreError) {
+			throw err;
+		}
+		throw new CoreError(
+			"MALFORMED_INPUT",
+			`Malformed or corrupt ZIP package: ${errorMessage(err)}`,
+		);
+	}
 	if (!(PART.document in files)) {
 		throw new CoreError(
 			"INVALID_STRUCTURE",
@@ -120,7 +155,7 @@ export function readPackage(bytes: Uint8Array): Unzipped {
  * INVALID_STRUCTURE instead of UNSUPPORTED_FORMAT.
  */
 export function contentTypesIdentifyWordprocessing(part: Uint8Array): boolean {
-	const doc = parseXml(part);
+	const doc = parseXml(part, PART.contentTypes);
 	const prefix =
 		"application/vnd.openxmlformats-officedocument.wordprocessingml.";
 	for (const el of allElements(doc)) {
@@ -137,12 +172,27 @@ export function contentTypesIdentifyWordprocessing(part: Uint8Array): boolean {
 	return false;
 }
 
-/** Parse a part's bytes into a DOM document, stopping on the first hard error. */
-export function parseXml(part: Uint8Array): XmlDocument {
-	return new DOMParser({ onError: onErrorStopParsing }).parseFromString(
-		strFromU8(part),
-		"text/xml",
-	);
+/**
+ * Parse a part's bytes into a DOM document, stopping on the first hard error.
+ * Parser failures are wrapped in CoreError("INVALID_STRUCTURE") so a malformed
+ * part is reported as a bad input rather than an internal 500.
+ */
+export function parseXml(part: Uint8Array, partName?: string): XmlDocument {
+	try {
+		return new DOMParser({ onError: onErrorStopParsing }).parseFromString(
+			strFromU8(part),
+			"text/xml",
+		);
+	} catch (err) {
+		if (err instanceof CoreError) {
+			throw err;
+		}
+		const where = partName ? ` in ${partName}` : "";
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`Malformed XML${where}: ${errorMessage(err)}`,
+		);
+	}
 }
 
 /** Serialize a DOM document back to part bytes (prolog preserved). */

@@ -5,7 +5,7 @@ import type {
 import { type Unzipped, zipSync } from "fflate";
 import { CoreError } from "../errors";
 import type { EditableKey, FieldEdit } from "../format";
-import type { ResolvedCleanOptions, RetainedEntry } from "../report";
+import type { Entry, ResolvedCleanOptions, RetainedEntry } from "../report";
 import {
 	byTagNS,
 	NS,
@@ -64,17 +64,79 @@ const DOCX_EDITS: Partial<Record<EditableKey, DocxEditSpec>> = {
 	},
 };
 
+const EXIF_DATE = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
+const ISO_DATE =
+	/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+
+function isLeapYear(year: number): boolean {
+	return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+function isValidCalendarParts(
+	year: number,
+	month: number,
+	day: number,
+	hour: number,
+	minute: number,
+	second: number,
+): boolean {
+	if (month < 1 || month > 12) return false;
+	const maxDay =
+		month === 2 && isLeapYear(year) ? 29 : (DAYS_IN_MONTH[month - 1] ?? 0);
+	if (day < 1 || day > maxDay) return false;
+	return hour <= 23 && minute <= 59 && second <= 59;
+}
+
 /**
  * Normalize an edit date value to W3CDTF (ISO 8601 without milliseconds, the
  * form Word writes for dcterms). Accepts ISO 8601 or the EXIF
- * "YYYY:MM:DD HH:MM:SS" form (interpreted as UTC). Throws INVALID_EDIT_VALUE
- * naming the offending key when unparseable.
+ * "YYYY:MM:DD HH:MM:SS" form (interpreted as UTC). Components are validated as
+ * a real calendar instant (no 2020-02-30 / month 13 / hour 25 rollover).
+ * Throws INVALID_EDIT_VALUE naming the offending key when unparseable.
  */
 function toW3cdtf(key: EditableKey, value: string): string {
 	let candidate = value;
-	const exif = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(value);
+	let year: number;
+	let month: number;
+	let day: number;
+	let hour: number;
+	let minute: number;
+	let second: number;
+
+	const exif = EXIF_DATE.exec(value);
 	if (exif) {
-		candidate = `${exif[1]}-${exif[2]}-${exif[3]}T${exif[4]}Z`;
+		const [, y = "", mo = "", d = "", h = "", mi = "", s = ""] = exif;
+		year = Number(y);
+		month = Number(mo);
+		day = Number(d);
+		hour = Number(h);
+		minute = Number(mi);
+		second = Number(s);
+		candidate = `${y}-${mo}-${d}T${h}:${mi}:${s}Z`;
+	} else {
+		const iso = ISO_DATE.exec(value);
+		if (!iso) {
+			throw new CoreError(
+				"INVALID_EDIT_VALUE",
+				`Value for "${key}" is not a valid date: ${value}`,
+			);
+		}
+		const [, y = "", mo = "", d = "", h = "0", mi = "0", s = "0"] = iso;
+		year = Number(y);
+		month = Number(mo);
+		day = Number(d);
+		hour = Number(h);
+		minute = Number(mi);
+		second = Number(s);
+	}
+
+	if (!isValidCalendarParts(year, month, day, hour, minute, second)) {
+		throw new CoreError(
+			"INVALID_EDIT_VALUE",
+			`Value for "${key}" is not a valid date: ${value}`,
+		);
 	}
 	const date = new Date(candidate);
 	if (Number.isNaN(date.getTime())) {
@@ -162,7 +224,7 @@ export function writeDocx(
 		);
 	}
 
-	const doc = parseXml(corePart);
+	const doc = parseXml(corePart, PART.core);
 	// Descriptive props the caller did not provide are already blank: stripDocx's
 	// always-on identity strip blanks title/subject/keywords/description
 	// unconditionally. Only the provided fields need writing.
@@ -184,12 +246,28 @@ export function writeDocx(
 		.filter((e) => e.category === "privacy" && writtenReaderKeys.has(e.key))
 		.map((e) => ({ ...e, retainReason: "user-edit" }));
 
-	// Drop written keys from strip's removed/retained; the user-edit entry is now
-	// the authority for those fields.
-	const removed = stripped.removed.filter((e) => !writtenReaderKeys.has(e.key));
-	const retained: RetainedEntry[] = stripped.retained
-		.filter((e) => !writtenReaderKeys.has(e.key))
-		.concat(userEdit);
+	// Stripped originals stay in `removed` with their pre-edit values even when
+	// the edit list overwrites that key: the old value really was removed, and
+	// the receipt must not present it as kept. Original retained values (e.g.
+	// kept timestamps) that the edit overwrote move to `removed` for the same
+	// reason. The new values appear only as user-edit retained entries.
+	const removed: Entry[] = [...stripped.removed];
+	const retained: RetainedEntry[] = [];
+	for (const entry of stripped.retained) {
+		if (writtenReaderKeys.has(entry.key)) {
+			removed.push({
+				id: entry.id,
+				category: entry.category,
+				key: entry.key,
+				label: entry.label,
+				value: entry.value,
+				...(entry.risk ? { risk: entry.risk } : {}),
+			});
+		} else {
+			retained.push(entry);
+		}
+	}
+	retained.push(...userEdit);
 
 	return { bytes: out, removed, retained, warnings: stripped.warnings };
 }
