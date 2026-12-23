@@ -18,6 +18,7 @@
 	--accent-soft: rgba(224, 132, 98, 0.16);
 	--status-ok: #6bb990;
 	--status-warn: #dba75c;
+	--status-low: #e8d06a;
 	--status-err: #e48179;
 	/* Tailwind utility aliases */
 	--bg: var(--canvas);
@@ -30,6 +31,7 @@
 	--accent-text: var(--accent-ink);
 	--success: var(--status-ok);
 	--warning: var(--status-warn);
+	--low: var(--status-low);
 	--danger: var(--status-err);
 	--code-bg: #1a1714;
 	--code-text: #e8e0d5;
@@ -61,7 +63,8 @@
 	--accent-ink: #fcfbf8;
 	--accent-soft: rgba(168, 74, 45, 0.11);
 	--status-ok: #2b6847;
-	--status-warn: #885717;
+	--status-warn: #8d400d;
+	--status-low: #6b5600;
 	--status-err: #9b332c;
 	--code-bg: #e7e1d4;
 	--code-text: #2a2520;
@@ -83,6 +86,7 @@
 	--color-accent-text: var(--accent-text);
 	--color-success: var(--success);
 	--color-warning: var(--warning);
+	--color-low: var(--low);
 	--color-danger: var(--danger);
 	--color-code-bg: var(--code-bg);
 	--color-code-text: var(--code-text);

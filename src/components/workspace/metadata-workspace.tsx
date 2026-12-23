@@ -37,6 +37,10 @@ import { formatGpsCoordinates, GpsMap } from "@/components/workspace/gps-map";
 import { riskText, type WorkspaceTranslations } from "@/lib/risk-texts";
 import { WorkerTaskError } from "@/lib/worker/pool";
 import {
+	EDITABLE_KEYS,
+	resolveEditableKey,
+} from "@/lib/workspace/editable-key";
+import {
 	createWorkspaceItems,
 	type FieldErrors,
 	type FileItem,
@@ -73,36 +77,6 @@ function cleanedName(name: string): string {
 	if (dot <= 0) return `${name}.cleaned`;
 	return `${name.slice(0, dot)}.cleaned${name.slice(dot)}`;
 }
-
-const EDITABLE_FIELDS: Record<"image" | "document", EditableKey[]> = {
-	image: [
-		"author.name",
-		"author.copyright",
-		"description",
-		"timestamp.original",
-		"timestamp.modified",
-		"gps.position",
-	],
-	document: [
-		"author.name",
-		"title",
-		"subject",
-		"keywords",
-		"description",
-		"timestamp.original",
-		"timestamp.modified",
-	],
-};
-
-function editableFields(format: Format): EditableKey[] {
-	return format === "jpeg" || format === "png" || format === "webp"
-		? EDITABLE_FIELDS.image
-		: EDITABLE_FIELDS.document;
-}
-
-const ALL_EDITABLE_KEYS: EditableKey[] = [
-	...new Set([...EDITABLE_FIELDS.image, ...EDITABLE_FIELDS.document]),
-];
 
 const ERROR_CODES = new Set([
 	"UNSUPPORTED_FORMAT",
@@ -211,6 +185,7 @@ function warningText(t: WorkspaceTranslations, warning: string): string {
 		"EMBEDDED_IMAGES_NOT_PROCESSED",
 		"C2PA_KEPT",
 		"TIMESTAMPS_NOT_PRESERVED_IN_V1",
+		"JPEG_NO_EOI",
 	]);
 	return knownWarnings.has(warning)
 		? t(`receipt.warnings.${warning}`)
@@ -221,22 +196,12 @@ type SeverityLevel = Severity | "neutral";
 
 const SEVERITY_LEVELS: SeverityLevel[] = ["high", "medium", "low", "neutral"];
 
-function SeverityDot({ severity }: { severity: SeverityLevel }) {
-	const color =
-		severity === "high"
-			? "bg-danger"
-			: severity === "medium"
-				? "bg-warning"
-				: severity === "low"
-					? "bg-success"
-					: "bg-muted";
-	return (
-		<span
-			className={`inline-block size-2 rounded-full ${color}`}
-			aria-hidden="true"
-		/>
-	);
-}
+const SEVERITY_TONE: Record<SeverityLevel, string> = {
+	high: "bg-danger/12 text-danger",
+	medium: "bg-warning/12 text-warning",
+	low: "bg-low/12 text-low",
+	neutral: "bg-surface-3 text-muted",
+};
 
 function neutralEntryCount(report: MetadataReport): number {
 	return report.entries.filter((entry) => !entry.risk).length;
@@ -252,12 +217,15 @@ function RiskSummary({ report }: { report: MetadataReport }) {
 	};
 	return (
 		<div
-			className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-muted"
+			className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums"
 			data-risk-summary="true"
 		>
 			{SEVERITY_LEVELS.map((severity) => (
-				<span className="inline-flex items-center gap-1.5" key={severity}>
-					<SeverityDot severity={severity} />
+				<span
+					className={`inline-flex items-center rounded-small px-2 py-0.5 ${SEVERITY_TONE[severity]}`}
+					data-severity={severity}
+					key={severity}
+				>
 					{counts[severity]} {t(`severity.${severity}`)}
 				</span>
 			))}
@@ -318,7 +286,7 @@ function ReportView({
 }) {
 	const t = useTranslations("Workspace");
 	return (
-		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
+		<div className="px-4 pb-5 pt-4 sm:px-5">
 			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
 				<p className="text-xs font-medium text-faint">{t("report.title")}</p>
 				<p className="font-mono text-xs tabular-nums text-faint">
@@ -392,13 +360,9 @@ function gpsCoordinates(entry: Entry): [number, number] | null {
 	return [latitude, longitude];
 }
 
-function isEditableKey(key: string): key is EditableKey {
-	return ALL_EDITABLE_KEYS.some((candidate) => candidate === key);
-}
-
 function editableKey(format: Format, entry: Entry): EditableKey | null {
-	if (entry.category !== "privacy" || !isEditableKey(entry.key)) return null;
-	return editableFields(format).includes(entry.key) ? entry.key : null;
+	if (entry.category !== "privacy") return null;
+	return resolveEditableKey(format, entry.key);
 }
 
 function EntryRow({
@@ -471,10 +435,15 @@ function EntryRow({
 		>
 			<div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
 				<div className="min-w-0 w-full sm:w-auto sm:flex-1">
-					<p className="flex items-center gap-2 text-sm font-medium text-text">
-						<SeverityDot severity={severity} />
-						{label}
-					</p>
+					<div className="flex flex-wrap items-center gap-2">
+						<span
+							className={`inline-flex shrink-0 items-center rounded-small px-1.5 py-0.5 text-[11px] font-medium capitalize ${SEVERITY_TONE[severity]}`}
+							data-severity={severity}
+						>
+							{t(`severity.${severity}`)}
+						</span>
+						<p className="text-sm font-medium text-text">{label}</p>
+					</div>
 					{editing && key ? (
 						<div className="mt-2 max-w-xl">
 							<label className="sr-only" htmlFor={inputId}>
@@ -486,7 +455,7 @@ function EntryRow({
 									error ? errorId : formatHint ? hintId : undefined
 								}
 								aria-invalid={Boolean(error)}
-								className={`w-full rounded-control bg-bg px-3 py-2 text-sm text-text outline-none placeholder:text-faint ${error ? "ring-2 ring-danger" : ""}`}
+								className={`w-full rounded-control px-3 py-2 text-sm text-text outline-none placeholder:text-faint ${error ? "bg-danger/12" : "bg-bg"}`}
 								disabled={disabled}
 								id={inputId}
 								onChange={(event) => setDraft(event.target.value)}
@@ -547,7 +516,7 @@ function EntryRow({
 							entry.category !== "privacy"
 								? "bg-surface-3 text-muted"
 								: pendingEdit?.kind === "written"
-									? "bg-accent-soft text-accent"
+									? "bg-accent text-accent-text"
 									: pendingEdit?.kind === "kept"
 										? "bg-success/12 text-success"
 										: "bg-danger/12 text-danger"
@@ -584,7 +553,11 @@ function EntryRow({
 							<button
 								aria-expanded={editing}
 								aria-label={t("editor.editValue", { field: label })}
-								className={`inline-flex size-7 items-center justify-center rounded-small bg-surface-3 text-muted ${editing ? "bg-accent-soft text-accent" : "hover:bg-surface-hover hover:text-text"}`}
+								className={`inline-flex size-7 items-center justify-center rounded-small ${
+									editing
+										? "bg-accent text-accent-text"
+										: "bg-surface-3 text-muted hover:bg-surface-hover hover:text-text"
+								}`}
 								disabled={disabled}
 								onClick={() => {
 									setDraft("");
@@ -649,22 +622,28 @@ function DiffEntry({
 			? (entry.risk?.severity ?? "neutral")
 			: "neutral";
 	const retainReason = "retainReason" in entry ? entry.retainReason : undefined;
+	const tone =
+		state === "removed"
+			? SEVERITY_TONE[severity]
+			: "bg-success/12 text-success";
+	const stateLabel =
+		state === "removed" ? t(`severity.${severity}`) : t("editor.kept");
 	return (
 		<li
-			className={`flex items-center gap-2 rounded-small px-2.5 py-2 text-xs ${
-				state === "removed"
-					? "bg-danger/12 text-danger line-through"
-					: "bg-success/12 text-success"
-			}`}
+			className={`flex items-center gap-2 rounded-small px-2.5 py-2 text-xs ${tone}`}
 			data-metadata-category={entry.category}
 			data-metadata-key={entry.key}
 			data-receipt-state={state}
 			data-retain-reason={retainReason}
 		>
-			<SeverityDot severity={severity} />
-			<span className="min-w-0 flex-1 truncate">
+			<span
+				className={`min-w-0 flex-1 truncate ${state === "removed" ? "line-through" : ""}`}
+			>
 				{entryLabel(t, entry)}
 				{retainReason === "user-edit" ? `: ${entry.value}` : ""}
+			</span>
+			<span className="shrink-0 text-[11px] font-medium capitalize">
+				{stateLabel}
 			</span>
 			{retainReason === "user-edit" ? (
 				<span className="shrink-0 font-mono text-[11px]">
@@ -689,7 +668,7 @@ function ReceiptView({
 		(entry) => entry.retainReason === "user-edit",
 	).length;
 	return (
-		<div className="border-line border-t px-4 pb-5 pt-4 sm:px-5">
+		<div className="px-4 pb-5 pt-4 sm:px-5">
 			<div
 				className={`flex items-start gap-3 rounded-compact px-4 py-3 ${receipt.verified ? "bg-success/12" : "bg-warning/12"}`}
 			>
@@ -1178,7 +1157,7 @@ export function MetadataWorkspace() {
 						error instanceof WorkerTaskError &&
 						error.code === "INVALID_EDIT_VALUE"
 					) {
-						const key = ALL_EDITABLE_KEYS.find((candidate) =>
+						const key = EDITABLE_KEYS.find((candidate) =>
 							error.message.includes(candidate),
 						);
 						const offendingEntry = Object.entries(pendingEdits).find(

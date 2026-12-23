@@ -96,6 +96,7 @@
 				"EMBEDDED_IMAGES_NOT_PROCESSED": "Metadata in embedded PDF images was not processed",
 				"C2PA_KEPT": "Content credentials were kept",
 				"TIMESTAMPS_NOT_PRESERVED_IN_V1": "Timestamps were removed because preserving them is not available in this version",
+				"JPEG_NO_EOI": "The JPEG has no end-of-image marker; some apps may not open the cleaned file",
 				"VERIFY_LEFTOVER": "Verification found remaining privacy metadata: {key}"
 			}
 		},
