@@ -273,22 +273,29 @@ function RawTagGroups({ items }: { items: readonly RawTagDiffItem[] }) {
 				<section key={group}>
 					<h3 className="text-xs font-medium text-faint">{group}</h3>
 					<dl className="mt-2 divide-y divide-line overflow-hidden rounded-compact bg-surface-2 font-mono text-xs">
-						{groupItems.map((item) => (
-							<div
-								className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(10rem,0.36fr)_minmax(0,1fr)] sm:gap-4"
-								data-raw-tag-group={item.tag.group}
-								data-raw-tag-key={item.tag.key}
-								data-raw-tag-state={item.state}
-								key={item.id}
-							>
-								<dt className="break-words text-muted">
-									{item.tag.label || item.tag.key}
-								</dt>
-								<dd className="break-all text-text">
-									<RawTagValue value={item.tag.value} />
-								</dd>
-							</div>
-						))}
+						{groupItems.map((item) => {
+							const removed = item.state === "removed";
+							return (
+								<div
+									className={`grid gap-1 px-3 py-2 sm:grid-cols-[minmax(10rem,0.36fr)_minmax(0,1fr)] sm:gap-4 ${removed ? "bg-danger/12" : ""}`}
+									data-raw-tag-group={item.tag.group}
+									data-raw-tag-key={item.tag.key}
+									data-raw-tag-state={item.state}
+									key={item.id}
+								>
+									<dt
+										className={`break-words ${removed ? "text-danger" : "text-muted"}`}
+									>
+										{item.tag.label || item.tag.key}
+									</dt>
+									<dd
+										className={`break-all ${removed ? "text-danger" : "text-text"}`}
+									>
+										<RawTagValue value={item.tag.value} />
+									</dd>
+								</div>
+							);
+						})}
 					</dl>
 				</section>
 			))}
