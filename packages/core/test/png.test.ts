@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import { CoreError } from "../src/errors.js";
 import { buildChunk, parsePng } from "../src/png/chunks.js";
 import { pngModule } from "../src/png/index.js";
 import { CleanOptionsSchema, EntrySchema } from "../src/report.js";
+import { resolveBinary } from "./helpers/binaries.js";
 
 const FIXTURES = new URL("./fixtures/png/", import.meta.url);
 
@@ -253,24 +254,15 @@ describe("verify", () => {
  * PNG fields on the CLEANED bytes. Anything privacy-bearing that survives is a
  * leak the internal verify might share a blind spot on.
  */
-/** Resolve a CLI binary: known Arch locations first, then rely on PATH. */
-function resolveBinary(name: string, candidates: string[]): string {
-	for (const c of candidates) {
-		if (existsSync(c)) {
-			return c;
-		}
-	}
-	return name; // rely on PATH
-}
-
 const EXIFTOOL_CANDIDATES = [
 	"/usr/bin/vendor_perl/exiftool",
 	"/usr/bin/exiftool",
 ];
-const HAS_EXIFTOOL = EXIFTOOL_CANDIDATES.some((c) => existsSync(c));
+const RESOLVED_EXIFTOOL = resolveBinary("exiftool", EXIFTOOL_CANDIDATES);
+const EXIFTOOL = RESOLVED_EXIFTOOL ?? "exiftool";
+const HAS_EXIFTOOL = RESOLVED_EXIFTOOL !== undefined;
 
 describe.skipIf(!HAS_EXIFTOOL)("ExifTool oracle", () => {
-	const EXIFTOOL = resolveBinary("exiftool", EXIFTOOL_CANDIDATES);
 	let tmpFile: string | undefined;
 
 	afterEach(() => {

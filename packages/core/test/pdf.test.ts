@@ -1,13 +1,7 @@
 import { execFileSync } from "node:child_process";
-import {
-	existsSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { CoreError } from "../src/errors.js";
@@ -16,6 +10,7 @@ import {
 	CleanOptionsSchema,
 	type ResolvedCleanOptions,
 } from "../src/report.js";
+import { resolveBinary } from "./helpers/binaries.js";
 
 const FIXTURES = fileURLToPath(new URL("./fixtures/pdf/", import.meta.url));
 
@@ -30,28 +25,11 @@ const SENTINELS = {
 	xmpTitle: "SENTINEL_XMP_TITLE",
 };
 
-/** Resolve a CLI binary: known locations first, then PATH. */
-function findBinary(name: string, candidates: string[]): string | undefined {
-	for (const c of candidates) {
-		if (existsSync(c)) {
-			return c;
-		}
-	}
-	for (const dir of (process.env.PATH ?? "").split(delimiter)) {
-		if (!dir) continue;
-		const full = join(dir, name);
-		if (existsSync(full)) {
-			return full;
-		}
-	}
-	return undefined;
-}
-
-const EXIFTOOL = findBinary("exiftool", [
+const EXIFTOOL = resolveBinary("exiftool", [
 	"/usr/bin/vendor_perl/exiftool",
 	"/usr/bin/exiftool",
 ]);
-const QPDF = findBinary("qpdf", ["/usr/bin/qpdf", "/usr/local/bin/qpdf"]);
+const QPDF = resolveBinary("qpdf", ["/usr/bin/qpdf", "/usr/local/bin/qpdf"]);
 const HAS_EXIFTOOL = EXIFTOOL !== undefined;
 const HAS_QPDF = QPDF !== undefined;
 

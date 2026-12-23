@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,6 +7,7 @@ import { DOMParser, type Document as XmlDocument } from "@xmldom/xmldom";
 import { strFromU8, unzipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { CoreError, clean, edit, inspect } from "../src/index.js";
+import { resolveBinary } from "./helpers/binaries.js";
 import { bufferContains, buildJpeg } from "./helpers/jpeg.js";
 
 const FIXTURES = dirname(fileURLToPath(import.meta.url));
@@ -15,8 +16,12 @@ function fixture(rel: string): Uint8Array {
 	return new Uint8Array(readFileSync(join(FIXTURES, "fixtures", rel)));
 }
 
-const EXIFTOOL = "/usr/bin/vendor_perl/exiftool";
-const HAS_EXIFTOOL = existsSync(EXIFTOOL);
+const RESOLVED_EXIFTOOL = resolveBinary("exiftool", [
+	"/usr/bin/vendor_perl/exiftool",
+	"/usr/bin/exiftool",
+]);
+const EXIFTOOL = RESOLVED_EXIFTOOL ?? "exiftool";
+const HAS_EXIFTOOL = RESOLVED_EXIFTOOL !== undefined;
 
 /** exiftool -json -G -n on a byte buffer, via a temp file. */
 function exiftoolJson(bytes: Uint8Array, ext: string): Record<string, unknown> {

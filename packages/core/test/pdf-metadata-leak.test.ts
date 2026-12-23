@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import {
 	decodePDFRawStream,
 	PDFArray,
@@ -22,25 +22,10 @@ import {
 	CleanOptionsSchema,
 	type ResolvedCleanOptions,
 } from "../src/report.js";
+import { resolveBinary } from "./helpers/binaries.js";
 
-function findBinary(name: string, candidates: string[]): string | undefined {
-	for (const candidate of candidates) {
-		if (existsSync(candidate)) {
-			return candidate;
-		}
-	}
-	for (const dir of (process.env.PATH ?? "").split(delimiter)) {
-		if (!dir) continue;
-		const full = join(dir, name);
-		if (existsSync(full)) {
-			return full;
-		}
-	}
-	return undefined;
-}
-
-const PDFINFO = findBinary("pdfinfo", ["/usr/bin/pdfinfo"]);
-const GHOSTSCRIPT = findBinary("gs", ["/usr/bin/gs"]);
+const PDFINFO = resolveBinary("pdfinfo", ["/usr/bin/pdfinfo"]);
+const GHOSTSCRIPT = resolveBinary("gs", ["/usr/bin/gs"]);
 
 const SENTINELS = {
 	title: "SENTINEL_PDF_TITLE",

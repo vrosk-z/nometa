@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CoreError, clean, inspect } from "../src/index.js";
 import { parseJpeg, payloadStartsWith } from "../src/jpeg/segments.js";
 import { MetadataReportSchema } from "../src/report.js";
+import { resolveBinary } from "./helpers/binaries.js";
 import { bufferContains, buildJpeg } from "./helpers/jpeg.js";
 
 /**
@@ -351,8 +352,12 @@ describe("receipt honesty: orientation === 1", () => {
  * DateTimeOriginal/CreateDate all live in the EXIF/GPS/XMP/IPTC/MakerNotes
  * groups (or File:Comment) and none are allow-listed.
  */
-const EXIFTOOL = "/usr/bin/vendor_perl/exiftool";
-const HAS_EXIFTOOL = existsSync(EXIFTOOL);
+const RESOLVED_EXIFTOOL = resolveBinary("exiftool", [
+	"/usr/bin/vendor_perl/exiftool",
+	"/usr/bin/exiftool",
+]);
+const EXIFTOOL = RESOLVED_EXIFTOOL ?? "exiftool";
+const HAS_EXIFTOOL = RESOLVED_EXIFTOOL !== undefined;
 
 const ALLOWED_GROUPS = new Set([
 	"File",

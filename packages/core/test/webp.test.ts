@@ -16,6 +16,7 @@ import {
 } from "../src/report.js";
 import { type Chunk, parseWebp } from "../src/webp/chunks.js";
 import { webpModule } from "../src/webp/index.js";
+import { resolveBinary } from "./helpers/binaries.js";
 
 /**
  * WebP module tests. webpModule is registered in the shared registry
@@ -403,22 +404,13 @@ describe("webp malformed input", () => {
  * webpmux/dwebp are not installed on the host, so this exiftool oracle is the
  * sole external cross-check (noted in the report).
  */
-/** Resolve a CLI binary: known Arch locations first, then rely on PATH. */
-function resolveBinary(name: string, candidates: string[]): string {
-	for (const c of candidates) {
-		if (existsSync(c)) {
-			return c;
-		}
-	}
-	return name; // rely on PATH
-}
-
 const EXIFTOOL_CANDIDATES = [
 	"/usr/bin/vendor_perl/exiftool",
 	"/usr/bin/exiftool",
 ];
-const EXIFTOOL = resolveBinary("exiftool", EXIFTOOL_CANDIDATES);
-const HAS_EXIFTOOL = EXIFTOOL_CANDIDATES.some((c) => existsSync(c));
+const RESOLVED_EXIFTOOL = resolveBinary("exiftool", EXIFTOOL_CANDIDATES);
+const EXIFTOOL = RESOLVED_EXIFTOOL ?? "exiftool";
+const HAS_EXIFTOOL = RESOLVED_EXIFTOOL !== undefined;
 
 const ALLOWED_GROUPS = new Set([
 	"File",
