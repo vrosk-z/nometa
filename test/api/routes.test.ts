@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { apiErrorResponse } from "../../src/app/api/v1/_shared";
 import * as cleanRoute from "../../src/app/api/v1/clean/route";
 import * as inspectRoute from "../../src/app/api/v1/inspect/route";
 
@@ -81,6 +82,7 @@ describe.each(ROUTES)("$name route", ({ mod }) => {
 		const res = mod.GET();
 		expect(res.status).toBe(405);
 		expect(res.headers.get("Allow")).toBe("POST, OPTIONS");
+		expect(res.headers.get("Cache-Control")).toBe("no-store");
 	});
 
 	it("OPTIONS returns 204 with CORS headers", () => {
@@ -91,6 +93,7 @@ describe.each(ROUTES)("$name route", ({ mod }) => {
 		expect(res.headers.get("Access-Control-Allow-Headers")).toContain(
 			"Content-Type",
 		);
+		expect(res.headers.get("Cache-Control")).toBe("no-store");
 	});
 
 	it("POST with a non-multipart body returns 400 INVALID_REQUEST", async () => {
@@ -102,6 +105,7 @@ describe.each(ROUTES)("$name route", ({ mod }) => {
 		expect(res.status).toBe(400);
 		const body = (await res.json()) as { error: string };
 		expect(body.error).toBe("INVALID_REQUEST");
+		expect(res.headers.get("Cache-Control")).toBe("no-store");
 	});
 
 	it("POST with multipart but no file field returns 400 INVALID_REQUEST", async () => {
@@ -121,6 +125,7 @@ describe.each(ROUTES)("$name route", ({ mod }) => {
 		expect(res.status).toBe(422);
 		const body = (await res.json()) as { error: string };
 		expect(body.error).toBe("UNSUPPORTED_FORMAT");
+		expect(res.headers.get("Cache-Control")).toBe("no-store");
 	});
 
 	it("POST declaring an oversized Content-Length header returns 413 without reading the body", async () => {
@@ -171,5 +176,25 @@ describe.each(ROUTES)("$name route", ({ mod }) => {
 		const request = multipartRequest({ file });
 		const res = await mod.POST(request);
 		expect(res.status).toBe(200);
+		expect(res.headers.get("Cache-Control")).toBe("no-store");
+	});
+});
+
+describe("unexpected API errors", () => {
+	it("returns a generic 500 with no-store and logs the cause server-side", async () => {
+		const cause = new Error("SENTINEL_INTERNAL_FAILURE");
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const res = apiErrorResponse(cause);
+			expect(res.status).toBe(500);
+			expect(res.headers.get("Cache-Control")).toBe("no-store");
+			const body = (await res.json()) as { error: string; message: string };
+			expect(body.error).toBe("INTERNAL_ERROR");
+			expect(body.message).not.toContain("SENTINEL_INTERNAL_FAILURE");
+			expect(log).toHaveBeenCalledTimes(1);
+			expect(log.mock.calls[0]).toContain(cause);
+		} finally {
+			log.mockRestore();
+		}
 	});
 });

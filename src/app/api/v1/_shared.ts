@@ -9,11 +9,13 @@ const RATE_WINDOW_MS = 60_000;
 /** Prune idle keys from `rateWindows` once it grows past this many entries. */
 const RATE_MAP_MAX_ENTRIES = 1000;
 
-const CORS_HEADERS = {
+const BASE_HEADERS = {
 	"Access-Control-Allow-Headers": "Content-Type",
 	"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 	"Access-Control-Allow-Origin": "*",
 	"Access-Control-Expose-Headers": "X-NoMeta-Verified, X-NoMeta-Removed-Count",
+	// Responses carry per-request file metadata or cleaned files; never cache.
+	"Cache-Control": "no-store",
 };
 
 const FILE_TOO_LARGE_MESSAGE =
@@ -41,7 +43,7 @@ class ApiError extends Error {
 }
 
 export function corsHeaders(extra?: HeadersInit): Headers {
-	const headers = new Headers(CORS_HEADERS);
+	const headers = new Headers(BASE_HEADERS);
 	if (extra) {
 		for (const [name, value] of new Headers(extra)) headers.set(name, value);
 	}
@@ -214,5 +216,6 @@ export function apiErrorResponse(error: unknown): Response {
 	if (error instanceof CoreError) {
 		return errorResponse(422, error.code, error.message);
 	}
+	console.error("Unhandled API error", error);
 	return errorResponse(500, "INTERNAL_ERROR", "An unexpected error occurred.");
 }
