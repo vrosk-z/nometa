@@ -22,7 +22,7 @@ html[data-theme="dark"] {
 	--status-ok: #6bb990;
 	--status-warn: #dba75c;
 	--status-low: #e8d06a;
-	--status-err: #e48179;
+	--status-err: #e88090;
 	--code-bg: #1c1714;
 	--code-text: #e8e0d5;
 	--swatch-orange: #e48854;
@@ -50,7 +50,7 @@ html[data-theme="light"] {
 	--status-ok: #2b6847;
 	--status-warn: #885717;
 	--status-low: #6b5600;
-	--status-err: #9b332c;
+	--status-err: #8f2135;
 	--code-bg: #e8ded1;
 	--code-text: #2a2520;
 	--swatch-orange: #9d471b;
