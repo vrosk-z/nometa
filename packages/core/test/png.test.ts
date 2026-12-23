@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CoreError } from "../src/errors.js";
-import { parsePng } from "../src/png/chunks.js";
+import { buildChunk, parsePng } from "../src/png/chunks.js";
 import { pngModule } from "../src/png/index.js";
 import { CleanOptionsSchema, EntrySchema } from "../src/report.js";
 
@@ -35,28 +35,29 @@ async function stripBytes(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 describe("APNG animation chunks", () => {
-	/** Build a chunk: len(4 BE) + type + data + CRC (walker doesn't validate CRC). */
-	function makeChunk(type: string, data: Uint8Array): Uint8Array {
-		const out = new Uint8Array(12 + data.length);
-		new DataView(out.buffer).setUint32(0, data.length, false);
-		for (let i = 0; i < 4; i += 1) out[4 + i] = type.charCodeAt(i);
-		out.set(data, 8);
-		out.set([0xde, 0xad, 0xbe, 0xef], 8 + data.length);
-		return out;
-	}
-
-	it("keeps acTL/fcTL through strip (animation is content, not metadata)", async () => {
+	it("keeps acTL/fcTL/fdAT through strip (animation is content, not metadata)", async () => {
 		const base = load("clean.png");
 		const ihdrEnd = parsePng(base).chunks[0]?.end as number;
-		const acTL = makeChunk("acTL", new Uint8Array(8));
-		const withAnim = new Uint8Array(base.length + acTL.length);
+		const animChunks = [
+			buildChunk("acTL", new Uint8Array(8)),
+			buildChunk("fcTL", new Uint8Array(26)),
+			buildChunk("fdAT", new Uint8Array(12)),
+		];
+		const added = animChunks.reduce((sum, chunk) => sum + chunk.length, 0);
+		const withAnim = new Uint8Array(base.length + added);
 		withAnim.set(base.subarray(0, ihdrEnd), 0);
-		withAnim.set(acTL, ihdrEnd);
-		withAnim.set(base.subarray(ihdrEnd), ihdrEnd + acTL.length);
+		let pos = ihdrEnd;
+		for (const chunk of animChunks) {
+			withAnim.set(chunk, pos);
+			pos += chunk.length;
+		}
+		withAnim.set(base.subarray(ihdrEnd), pos);
 
 		const cleaned = await stripBytes(withAnim);
 		const types = parsePng(cleaned).chunks.map((c) => c.type);
 		expect(types).toContain("acTL");
+		expect(types).toContain("fcTL");
+		expect(types).toContain("fdAT");
 	});
 });
 

@@ -78,8 +78,16 @@ export interface PngTextRecord {
 
 const XMP_TEXT_KEYWORD = "xml:com.adobe.xmp";
 const latin1 = new TextDecoder("latin1");
-const utf8 = new TextDecoder("utf-8");
+const utf8 = new TextDecoder("utf-8", { fatal: true });
 const utf8Encoder = new TextEncoder();
+
+function toPngCoreError(err: unknown, context: string): CoreError {
+	if (err instanceof CoreError) {
+		return err;
+	}
+	const detail = err instanceof Error ? err.message : String(err);
+	return new CoreError("INVALID_STRUCTURE", `${context}: ${detail}`);
+}
 
 function inflateText(
 	data: Uint8Array,
@@ -188,7 +196,14 @@ export function readPngTextChunks(
 			chunk.type === "zTXt" ||
 			chunk.type === "iTXt"
 		) {
-			records.push(decodeTextChunk(bytes, chunk));
+			try {
+				records.push(decodeTextChunk(bytes, chunk));
+			} catch (err) {
+				throw toPngCoreError(
+					err,
+					`Failed to decode PNG ${chunk.type} chunk at offset ${chunk.start}`,
+				);
+			}
 		}
 	}
 	return records;
@@ -220,7 +235,7 @@ export function loadTags(
 		if (err instanceof ExifReader.errors.MetadataMissingError) {
 			tags = {};
 		} else {
-			throw err;
+			throw toPngCoreError(err, "Failed to parse PNG metadata");
 		}
 	}
 	return mergeTextTags(tags, readPngTextChunks(bytes, structure));
@@ -665,22 +680,26 @@ function parseXmpChunkFields(xml: string): Record<string, TagLike> | undefined {
 	};
 
 	visitXmlElements(doc, (element) => {
-		for (let i = 0; i < element.attributes.length; i += 1) {
-			const attr = element.attributes.item(i);
-			if (!attr) {
-				continue;
+		try {
+			for (let i = 0; i < element.attributes.length; i += 1) {
+				const attr = element.attributes.item(i);
+				if (!attr) {
+					continue;
+				}
+				const attrTag = xmpTagForName(attr.name);
+				if (attrTag) {
+					collect(attrTag, attr.value);
+				}
 			}
-			const attrTag = xmpTagForName(attr.name);
-			if (attrTag) {
-				collect(attrTag, attr.value);
+			const elementTag = xmpTagForName(element.nodeName);
+			if (elementTag) {
+				const value = xmpElementValue(element);
+				if (value !== undefined) {
+					collect(elementTag, value);
+				}
 			}
-		}
-		const elementTag = xmpTagForName(element.nodeName);
-		if (elementTag) {
-			const value = xmpElementValue(element);
-			if (value !== undefined) {
-				collect(elementTag, value);
-			}
+		} catch (err) {
+			throw toPngCoreError(err, "Failed to parse PNG XMP packet");
 		}
 	});
 

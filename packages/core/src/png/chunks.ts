@@ -91,8 +91,10 @@ export function isCriticalChunk(type: string): boolean {
 
 /**
  * Walk the PNG chunk stream byte-exactly. Any structural defect throws a typed
- * {@link CoreError} rather than leaking a RangeError. Never inspects chunk
- * content: that is ExifReader's and the entry reader's job.
+ * {@link CoreError} rather than leaking a RangeError: chunk bounds, CRC-32 of
+ * type+data, a final empty IEND chunk, and no trailing bytes after IEND. Never
+ * inspects chunk content beyond framing: that is ExifReader's and the entry
+ * reader's job.
  */
 export function parsePng(bytes: Uint8Array): PngStructure {
 	if (!startsWithBytes(bytes, PNG_SIGNATURE)) {
@@ -105,6 +107,7 @@ export function parsePng(bytes: Uint8Array): PngStructure {
 	const len = bytes.length;
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const chunks: PngChunk[] = [];
+	let sawIend = false;
 
 	let p = 8;
 	while (p < len) {
@@ -130,9 +133,24 @@ export function parsePng(bytes: Uint8Array): PngStructure {
 				`Chunk ${type} at offset ${p} declares ${length} data bytes, extending to ${end}, past EOF (${len}).`,
 			);
 		}
+		const storedCrc = view.getUint32(dataEnd, false);
+		const expectedCrc = crc32(bytes.subarray(p + 4, dataEnd));
+		if (storedCrc !== expectedCrc) {
+			throw new CoreError(
+				"INVALID_STRUCTURE",
+				`Chunk ${type} at offset ${p} has CRC 0x${storedCrc.toString(16).padStart(8, "0")}, expected 0x${expectedCrc.toString(16).padStart(8, "0")}.`,
+			);
+		}
+		if (type === "IEND" && length !== 0) {
+			throw new CoreError(
+				"INVALID_STRUCTURE",
+				`IEND chunk at offset ${p} must be empty, got ${length} bytes.`,
+			);
+		}
 		chunks.push({ type, start: p, end, dataStart, dataEnd, length });
 		p = end;
 		if (type === "IEND") {
+			sawIend = true;
 			break;
 		}
 	}
@@ -141,6 +159,18 @@ export function parsePng(bytes: Uint8Array): PngStructure {
 		throw new CoreError(
 			"INVALID_STRUCTURE",
 			"PNG does not begin with an IHDR chunk.",
+		);
+	}
+	if (!sawIend) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			"PNG is missing its final IEND chunk.",
+		);
+	}
+	if (p !== len) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PNG has ${len - p} trailing byte(s) after IEND at offset ${p}.`,
 		);
 	}
 

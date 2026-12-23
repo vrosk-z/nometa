@@ -1,8 +1,15 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
+import { CoreError } from "../errors";
 import { buildAllTags } from "../exif-all-tags";
 import type { Category, Entry, RawTag, Risk } from "../report";
-import { type Chunk, parseWebp, type WebpStructure } from "./chunks";
+import {
+	type Chunk,
+	isC2paChunk,
+	KEEP_CHUNKS,
+	parseWebp,
+	type WebpStructure,
+} from "./chunks";
 
 /**
  * Minimal shape of an ExifReader tag we read from. The library's own types are
@@ -74,11 +81,11 @@ function tagText(tag: TagLike | TagLike[] | undefined): string | undefined {
  * with no metadata is not an error: MetadataMissingError maps to empty tags.
  */
 export function loadTags(bytes: Uint8Array): ExifReader.ExpandedTags {
-	const buffer = bytes.buffer.slice(
-		bytes.byteOffset,
-		bytes.byteOffset + bytes.byteLength,
-	);
 	try {
+		const buffer = bytes.buffer.slice(
+			bytes.byteOffset,
+			bytes.byteOffset + bytes.byteLength,
+		);
 		return ExifReader.load(buffer, {
 			expanded: true,
 			includeUnknown: true,
@@ -88,7 +95,14 @@ export function loadTags(bytes: Uint8Array): ExifReader.ExpandedTags {
 		if (err instanceof ExifReader.errors.MetadataMissingError) {
 			return {};
 		}
-		throw err;
+		if (err instanceof CoreError) {
+			throw err;
+		}
+		const detail = err instanceof Error ? err.message : String(err);
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`Failed to parse WebP metadata: ${detail}`,
+		);
 	}
 }
 
@@ -391,6 +405,43 @@ export function readEntries(
 			key: "icc",
 			label: "ICC color profile",
 			value: profileName,
+		});
+	}
+
+	// C2PA / JUMBF provenance chunks: disclosed separately from unknown chunks
+	// so strip can keep or remove them according to removeC2pa.
+	const c2paChunks = structure.chunks.filter((chunk) =>
+		isC2paChunk(bytes, chunk),
+	);
+	if (c2paChunks.length > 0) {
+		const total = c2paChunks.reduce((sum, chunk) => sum + chunk.size, 0);
+		entries.push({
+			id: "c2pa",
+			category: "provenance",
+			key: "c2pa",
+			label: "Content credentials (C2PA)",
+			value: `present (${total} bytes)`,
+		});
+	}
+
+	// Every other non-image/non-keep-list chunk is surfaced so strip never drops
+	// an unknown carrier silently. Offset-qualified ids stay unique per chunk.
+	for (const chunk of structure.chunks) {
+		if (KEEP_CHUNKS.has(chunk.fourcc)) {
+			continue;
+		}
+		if (chunk.fourcc === "EXIF" || chunk.fourcc === "XMP ") {
+			continue; // parsed metadata carriers reported by their fields
+		}
+		if (isC2paChunk(bytes, chunk)) {
+			continue; // disclosed once above as provenance
+		}
+		entries.push({
+			id: `chunk.unknown.${chunk.fourcc}.${chunk.start}`,
+			category: "unknown",
+			key: "chunk.unknown",
+			label: `Unknown WebP chunk (${chunk.fourcc})`,
+			value: `present (${chunk.size} bytes)`,
 		});
 	}
 

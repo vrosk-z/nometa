@@ -3,6 +3,8 @@ import type { Entry, RetainedEntry } from "../report";
 import {
 	type Chunk,
 	embedExifChunk,
+	isC2paChunk,
+	KEEP_CHUNKS,
 	parseWebp,
 	type WebpStructure,
 } from "./chunks";
@@ -25,23 +27,6 @@ export interface StripOptions {
 	 */
 	orientationStub: boolean;
 }
-
-/**
- * Chunks kept verbatim by the allow-list. Everything not listed here is dropped.
- * VP8 /VP8L/VP8X/ANIM/ANMF/ALPH are image/structural payloads; ICCP is a
- * rendering colour profile we retain by policy. EXIF and XMP carry privacy
- * metadata and are dropped; a minimal EXIF orientation stub is appended when
- * the source orientation is non-default.
- */
-const KEEP_CHUNKS = new Set([
-	"VP8 ",
-	"VP8L",
-	"VP8X",
-	"ANIM",
-	"ANMF",
-	"ALPH",
-	"ICCP",
-]);
 
 // VP8X flags byte (payload byte 0), field order MSB->LSB: Rsv(2) I L E X A R.
 // Verified against the official WebP RIFF container spec (VP8X "Flags"):
@@ -75,6 +60,8 @@ export function stripWebp(
 	for (const chunk of structure.chunks) {
 		if (KEEP_CHUNKS.has(chunk.fourcc)) {
 			kept.push(chunk);
+		} else if (isC2paChunk(bytes, chunk) && !options.removeC2pa) {
+			kept.push(chunk); // provenance kept unless removeC2pa is set
 		}
 	}
 
@@ -114,9 +101,9 @@ export function stripWebp(
 		out = embedExifChunk(out, buildTiff({}, orientation));
 	}
 
-	// Build receipt lists from the inventory. ICC (rendering) is retained;
-	// non-default orientation is retained only when its stub was actually
-	// written. Every privacy entry is removed.
+	// Build receipt lists from the inventory. ICC (rendering), non-default
+	// orientation (only when its stub was physically written), and kept C2PA
+	// provenance are retained. Every privacy/unknown entry is removed.
 	const removed: Entry[] = [];
 	const retained: RetainedEntry[] = [];
 	const warnings: string[] = [];
@@ -129,6 +116,13 @@ export function stripWebp(
 				retained.push({ ...entry, retainReason: "rendering" });
 			} else {
 				removed.push(entry);
+			}
+		} else if (entry.key === "c2pa") {
+			if (options.removeC2pa) {
+				removed.push(entry);
+			} else {
+				retained.push({ ...entry, retainReason: "provenance-kept" });
+				warnings.push("C2PA_KEPT");
 			}
 		} else {
 			removed.push(entry);

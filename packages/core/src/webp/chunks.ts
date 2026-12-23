@@ -116,6 +116,50 @@ export function parseWebp(bytes: Uint8Array): WebpStructure {
 /** VP8X flags byte: EXIF flag bit (payload byte 0, bit 3). */
 export const VP8X_FLAG_EXIF = 0x08;
 
+/**
+ * Chunks kept verbatim by the allow-list. Everything not listed here is
+ * dropped by strip unless it is a C2PA provenance chunk that the caller chose
+ * to keep. VP8 /VP8L/VP8X/ANIM/ANMF/ALPH are image/structural payloads; ICCP is
+ * a rendering colour profile retained by policy. EXIF and XMP are metadata
+ * carriers rebuilt/dropped by policy.
+ */
+export const KEEP_CHUNKS = new Set([
+	"VP8 ",
+	"VP8L",
+	"VP8X",
+	"ANIM",
+	"ANMF",
+	"ALPH",
+	"ICCP",
+]);
+
+function hasJumbfMarker(
+	bytes: Uint8Array,
+	offset: number,
+	end: number,
+): boolean {
+	if (offset + 4 > end) {
+		return false;
+	}
+	return hasAsciiAt(bytes, offset, "jumb") || hasAsciiAt(bytes, offset, "JUMB");
+}
+
+/**
+ * True for WebP provenance chunks: the explicit C2PA/JUMBF FourCC conventions
+ * ("C2PA", "JUMB") or a payload beginning with a JUMBF superbox marker. The
+ * JUMBF marker may sit at payload offset 0 or after a 4-byte box length.
+ */
+export function isC2paChunk(bytes: Uint8Array, chunk: Chunk): boolean {
+	const fourcc = chunk.fourcc.toUpperCase();
+	if (fourcc === "C2PA" || fourcc === "JUMB") {
+		return true;
+	}
+	return (
+		hasJumbfMarker(bytes, chunk.payloadStart, chunk.payloadEnd) ||
+		hasJumbfMarker(bytes, chunk.payloadStart + 4, chunk.payloadEnd)
+	);
+}
+
 /** Build a RIFF chunk: FourCC + 4-byte LE size + payload + pad-to-even byte. */
 export function buildChunk(fourcc: string, payload: Uint8Array): Uint8Array {
 	if (fourcc.length !== 4) {
@@ -138,7 +182,14 @@ function canvasSize(
 	chunk: Chunk,
 ): { width: number; height: number } {
 	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const payloadLength = chunk.payloadEnd - chunk.payloadStart;
 	if (chunk.fourcc === "VP8 ") {
+		if (payloadLength < 10) {
+			throw new CoreError(
+				"INVALID_STRUCTURE",
+				`VP8 chunk payload is ${payloadLength} bytes, too short for its frame header.`,
+			);
+		}
 		// Lossy: 3-byte frame tag, 3-byte start code (0x9d 0x01 0x2a), then two
 		// 16-bit LE fields whose low 14 bits are width and height.
 		const base = chunk.payloadStart + 6;
@@ -147,6 +198,12 @@ function canvasSize(
 		return { width, height };
 	}
 	if (chunk.fourcc === "VP8L") {
+		if (payloadLength < 5) {
+			throw new CoreError(
+				"INVALID_STRUCTURE",
+				`VP8L chunk payload is ${payloadLength} bytes, too short for its header.`,
+			);
+		}
 		// Lossless: 1-byte signature (0x2f) then a 32-bit LE field packing
 		// (width-1):14, (height-1):14, alpha:1, version:3.
 		const bits = dv.getUint32(chunk.payloadStart + 1, true);
