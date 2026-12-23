@@ -56,6 +56,98 @@ function buildOrientationApp1(orientation: number): Uint8Array {
 	return seg;
 }
 
+const EOI_CODE = 0xd9;
+const SOS_CODE = 0xda;
+const TEM_CODE = 0x01;
+
+function isRestartMarker(code: number): boolean {
+	return code >= 0xd0 && code <= 0xd7;
+}
+
+function isStandaloneMarker(code: number): boolean {
+	return code === TEM_CODE || isRestartMarker(code);
+}
+
+/**
+ * Skip a length-bearing marker segment after its code byte was consumed.
+ * `pos` points at the 2-byte length field. Returns the position after the
+ * payload, or null when the segment is truncated or invalid.
+ */
+function skipSegment(bytes: Uint8Array, pos: number): number | null {
+	if (pos + 2 > bytes.length) {
+		return null;
+	}
+	const segLen = ((bytes[pos] as number) << 8) | (bytes[pos + 1] as number);
+	if (segLen < 2) {
+		return null;
+	}
+	const end = pos + segLen;
+	return end > bytes.length ? null : end;
+}
+
+/**
+ * Walk markers from the SOS tail and report whether a real EOI (FF D9) is
+ * present. Entropy-coded scan bytes are skipped with FF00 stuffing and RST
+ * markers ignored; any real marker terminates scan data and its segment
+ * payload is skipped, so FF D9 bytes inside a DHT/APPn payload do not count.
+ * Multiple scans (progressive JPEGs) are followed. Truncated tails yield false.
+ */
+function hasTerminatingEoi(bytes: Uint8Array, from: number): boolean {
+	let pos = from;
+	let inScan = false;
+	while (pos < bytes.length) {
+		let code: number;
+		if (inScan) {
+			const ff = bytes.indexOf(0xff, pos);
+			if (ff === -1) {
+				return false;
+			}
+			let p = ff;
+			while (p < bytes.length && bytes[p] === 0xff) {
+				p += 1;
+			}
+			if (p >= bytes.length) {
+				return false;
+			}
+			code = bytes[p] as number;
+			pos = p + 1;
+			if (code === 0x00 || isRestartMarker(code)) {
+				continue;
+			}
+		} else {
+			if (bytes[pos] !== 0xff) {
+				return false;
+			}
+			let p = pos;
+			while (p < bytes.length && bytes[p] === 0xff) {
+				p += 1;
+			}
+			if (p >= bytes.length) {
+				return false;
+			}
+			code = bytes[p] as number;
+			pos = p + 1;
+			if (code === 0x00 || isStandaloneMarker(code)) {
+				continue;
+			}
+		}
+
+		if (code === EOI_CODE) {
+			return true;
+		}
+		if (isStandaloneMarker(code)) {
+			continue;
+		}
+		const next = skipSegment(bytes, pos);
+		if (next === null) {
+			return false;
+		}
+		pos = next;
+		inScan = code === SOS_CODE;
+	}
+	return false;
+}
+
 type Disposition = { action: "keep" } | { action: "remove" };
 
 function classifySegment(
@@ -209,6 +301,13 @@ export function stripJpeg(
 		removed.some((e) => e.key.startsWith("timestamp."))
 	) {
 		warnings.push("TIMESTAMPS_NOT_PRESERVED_IN_V1");
+	}
+
+	// No-EOI JPEGs are tolerated (many real files omit the marker), but a stream
+	// cut mid-scan is indistinguishable from one that merely lacks the trailer.
+	// Surface the truncation risk instead of silently returning a short image.
+	if (!hasTerminatingEoi(bytes, structure.scanStart)) {
+		warnings.push("JPEG_NO_EOI");
 	}
 
 	return { bytes: out, removed, retained, warnings };
