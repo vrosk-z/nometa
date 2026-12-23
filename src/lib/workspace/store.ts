@@ -1,5 +1,5 @@
 import type { CleanReceipt, EditableKey, MetadataReport } from "@nometa/core";
-import { WorkerPool } from "@/lib/worker/pool";
+import { WorkerPool } from "../worker/pool";
 
 export type FileStatus =
 	| "queued"
@@ -90,7 +90,8 @@ export function createWorkspaceItems(files: File[]): FileItem[] {
 			expanded: false,
 		};
 	});
-	emit({ ...snapshot, items: [...snapshot.items, ...created] });
+	// New uploads go on top; existing workspace items stay below in order.
+	emit({ ...snapshot, items: [...created, ...snapshot.items] });
 	return created;
 }
 
