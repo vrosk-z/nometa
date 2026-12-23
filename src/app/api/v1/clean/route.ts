@@ -1,6 +1,7 @@
 import { CleanReceiptSchema, clean } from "@nometa/core";
 import {
 	apiErrorResponse,
+	attachmentContentDisposition,
 	corsHeaders,
 	methodNotAllowedResponse,
 	optionsResponse,
@@ -28,7 +29,10 @@ export async function POST(request: Request): Promise<Response> {
 		return new Response(output, {
 			status: 200,
 			headers: corsHeaders({
-				"Content-Type": file.type || "application/octet-stream",
+				// Never echo the client-declared MIME type: a polyglot uploaded as
+				// text/html must not be served back as renderable HTML on this origin.
+				"Content-Type": "application/octet-stream",
+				"Content-Disposition": attachmentContentDisposition(file.name),
 				"X-NoMeta-Removed-Count": String(receipt.removed.length),
 				"X-NoMeta-Verified": String(receipt.verified),
 			}),

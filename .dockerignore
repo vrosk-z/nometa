@@ -9,9 +9,28 @@ build
 .git
 .gitignore
 .spike
+local
+data
 
-# Test fixtures are not needed at runtime (build transpiles only src)
+# Secrets and local databases
+.env*
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.session*
+
+# Tests, docs, and agent instructions are not runtime build inputs
+test
 packages/core/test
+docs
+README.md
+AGENTS.md
+CLAUDE.md
+.claude
+coverage
+playwright-report
+test-results
 
 # Docker / CI meta
 Dockerfile
@@ -22,4 +41,5 @@ docker-compose.yml
 .DS_Store
 *.pem
 npm-debug.log*
+*.log
 *.tsbuildinfo

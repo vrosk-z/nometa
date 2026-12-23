@@ -16,7 +16,50 @@ const BASE_HEADERS = {
 	"Access-Control-Expose-Headers": "X-NoMeta-Verified, X-NoMeta-Removed-Count",
 	// Responses carry per-request file metadata or cleaned files; never cache.
 	"Cache-Control": "no-store",
+	// JSON and binary API responses must never be sniffed into HTML/script.
+	"X-Content-Type-Options": "nosniff",
 };
+
+const MAX_ATTACHMENT_NAME_LENGTH = 150;
+
+function stripControlChars(value: string): string {
+	let result = "";
+	for (const char of value) {
+		const code = char.codePointAt(0) ?? 0;
+		// Drop controls and lone surrogates: encodeURIComponent throws URIError
+		// on unpaired surrogates, and for...of only yields genuine pairs here.
+		if (code < 0x20 || code === 0x7f) continue;
+		if (code >= 0xd800 && code <= 0xdfff) continue;
+		result += char;
+	}
+	return result;
+}
+
+/**
+ * Build a safe Content-Disposition value for an untrusted uploaded filename.
+ * The quoted ASCII fallback cannot terminate the quoted-string or inject a
+ * header (no quotes, backslashes, path separators, CR/LF, or control bytes);
+ * `filename*` carries the original UTF-8 name percent-encoded per RFC 5987.
+ */
+export function attachmentContentDisposition(filename: string): string {
+	const base = filename.split(/[\\/]/).pop() ?? "";
+	const stripped = stripControlChars(base).trim();
+	const candidate =
+		stripped.length > 0 && !/^\.+$/.test(stripped)
+			? Array.from(stripped).slice(0, MAX_ATTACHMENT_NAME_LENGTH).join("")
+			: "download";
+	const ascii = candidate
+		.replace(/[^\x20-\x7e]/g, "_")
+		.replace(/["\\;]/g, "_")
+		.replace(/^\.+/, "")
+		.trim();
+	const safeAscii = /[A-Za-z0-9]/.test(ascii) ? ascii : "download";
+	const encoded = encodeURIComponent(candidate).replace(
+		/['()*]/g,
+		(char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+	);
+	return `attachment; filename="${safeAscii}"; filename*=UTF-8''${encoded}`;
+}
 
 const FILE_TOO_LARGE_MESSAGE =
 	"Files must be 4 MB or smaller on the hosted API. Self-host to remove this limit.";
