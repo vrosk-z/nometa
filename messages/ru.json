@@ -341,7 +341,7 @@
 		"endpoints": {
 			"title": "Эндпоинты",
 			"inspect": "Принимает multipart/form-data с полем file и возвращает отчёт о метаданных в JSON.",
-			"clean": "Принимает multipart/form-data с полем file и возвращает байты очищенного файла с исходным типом содержимого.",
+			"clean": "Принимает multipart/form-data с полем file и возвращает байты очищенного файла как application/octet-stream с заголовком Content-Disposition: attachment.",
 			"curl": "Пример curl",
 			"reportShape": "Структура MetadataReport (сокращённо)"
 		},

@@ -341,7 +341,7 @@
 		"endpoints": {
 			"title": "Endpoints",
 			"inspect": "Accepts multipart/form-data with a file field and returns a JSON metadata report.",
-			"clean": "Accepts multipart/form-data with a file field and returns the cleaned file bytes using the input media type.",
+			"clean": "Accepts multipart/form-data with a file field and returns the cleaned file bytes as application/octet-stream with an attachment Content-Disposition header.",
 			"curl": "curl example",
 			"reportShape": "MetadataReport shape (abbreviated)"
 		},
