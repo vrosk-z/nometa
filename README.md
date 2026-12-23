@@ -103,7 +103,14 @@ npm run lint
 npm test
 ```
 
-Optional real-camera fixtures can be downloaded with `packages/core/test/fixtures/fetch-external.sh` (not committed). When `exiftool` and `qpdf` are installed locally, oracle suites cross-check cleaned outputs against both tools; otherwise those cases skip.
+Optional real-camera fixtures can be downloaded with `packages/core/test/fixtures/fetch-external.sh` (not committed). When `exiftool` and `qpdf` are found via `PATH` (or `EXIFTOOL`/`QPDF` env overrides), oracle suites cross-check cleaned outputs against both tools; otherwise those cases skip.
+
+`npm test` includes fast-check property tests and a short deterministic mutational fuzz pass. For a longer run:
+
+```bash
+npm run fuzz                              # 1500 mutations
+FUZZ_ITERATIONS=10000 FUZZ_SEED=42 npm run fuzz
+```
 
 ## Limitations
 

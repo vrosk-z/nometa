@@ -11,6 +11,7 @@
 		"start": "next start",
 		"start:docker": "docker compose up --build",
 		"test": "npm -w @nometa/core run test && vitest run",
+		"fuzz": "FUZZ_ITERATIONS=${FUZZ_ITERATIONS:-1500} npm -w @nometa/core run fuzz",
 		"typecheck": "tsc --noEmit && tsc -p packages/core --noEmit",
 		"lint": "biome check .",
 		"format": "biome format --write ."
