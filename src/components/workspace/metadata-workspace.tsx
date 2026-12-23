@@ -41,6 +41,7 @@ import {
 	EDITABLE_KEYS,
 	resolveEditableKey,
 } from "@/lib/workspace/editable-key";
+import { diffRawTags, type RawTagDiffItem } from "@/lib/workspace/raw-diff";
 import {
 	createWorkspaceItems,
 	type FieldErrors,
@@ -234,6 +235,20 @@ function RiskSummary({ report }: { report: MetadataReport }) {
 	);
 }
 
+function RawTagValue({ value }: { value: string }) {
+	if (value.length <= 180) {
+		return <span className="break-all">{value}</span>;
+	}
+	return (
+		<details>
+			<summary className="cursor-pointer break-all">
+				{value.slice(0, 180)}…
+			</summary>
+			<span className="mt-1 block break-all">{value}</span>
+		</details>
+	);
+}
+
 function RawTagsView({ allTags }: { allTags: RawTag[] | undefined }) {
 	const t = useTranslations("Workspace");
 	if (!allTags || allTags.length === 0) {
@@ -253,10 +268,12 @@ function RawTagsView({ allTags }: { allTags: RawTag[] | undefined }) {
 						{tags.map((tag) => (
 							<div
 								className="grid gap-1 px-3 py-2 sm:grid-cols-[minmax(10rem,0.36fr)_minmax(0,1fr)] sm:gap-4"
-								key={`${tag.key}-${tag.value}`}
+								key={`${tag.group}\u0000${tag.key}\u0000${tag.label}\u0000${tag.value}`}
 							>
 								<dt className="break-words text-muted">{tag.label}</dt>
-								<dd className="break-all text-text">{tag.value}</dd>
+								<dd className="break-all text-text">
+									<RawTagValue value={tag.value} />
+								</dd>
 							</div>
 						))}
 					</dl>
@@ -663,6 +680,154 @@ function DiffEntry({
 	);
 }
 
+function VerificationBanner({
+	receipt,
+	mode = "clean",
+}: {
+	receipt: CleanReceipt;
+	mode?: "clean" | "edit";
+}) {
+	const t = useTranslations("Workspace");
+	const writtenCount = receipt.retained.filter(
+		(entry) => entry.retainReason === "user-edit",
+	).length;
+	return (
+		<div
+			className={`flex items-start gap-3 rounded-compact px-4 py-3 ${receipt.verified ? "bg-success/12" : "bg-warning/12"}`}
+		>
+			{receipt.verified ? (
+				<ShieldCheck
+					className="mt-0.5 size-4 shrink-0 text-success"
+					aria-hidden="true"
+				/>
+			) : (
+				<AlertCircle
+					className="mt-0.5 size-4 shrink-0 text-warning"
+					aria-hidden="true"
+				/>
+			)}
+			<div>
+				<p
+					className={`text-sm font-medium ${receipt.verified ? "text-success" : "text-warning"}`}
+				>
+					{receipt.verified
+						? t(mode === "edit" ? "receipt.editedVerified" : "receipt.verified")
+						: t("receipt.unverified")}
+				</p>
+				<p className="mt-1 text-xs leading-5 text-muted">
+					{mode === "edit"
+						? t("receipt.editSummary", {
+								written: writtenCount,
+								removed: receipt.removed.length,
+							})
+						: t("receipt.summary", { count: receipt.removed.length })}
+				</p>
+			</div>
+		</div>
+	);
+}
+
+function ReceiptNotices({ warnings }: { warnings: string[] }) {
+	const t = useTranslations("Workspace");
+	if (warnings.length === 0) return null;
+	return (
+		<div className="mt-4 rounded-compact bg-warning/12 px-3 py-2 text-xs leading-5 text-warning">
+			<strong>{t("receipt.notices")}</strong>{" "}
+			{warnings.map((warning) => warningText(t, warning)).join("; ")}
+		</div>
+	);
+}
+
+function RawTagDiffRow({ item }: { item: RawTagDiffItem }) {
+	const tone =
+		item.state === "removed"
+			? "bg-danger/12 text-danger"
+			: item.state === "added"
+				? "bg-surface-3 text-text"
+				: "bg-success/12 text-success";
+	return (
+		<li
+			className={`rounded-small px-2.5 py-2 text-xs ${tone}`}
+			data-raw-tag-state={item.state}
+			data-raw-tag-group={item.tag.group}
+			data-raw-tag-key={item.tag.key}
+		>
+			<div className="flex items-baseline justify-between gap-2">
+				<span
+					className={`min-w-0 break-words font-medium ${item.state === "removed" ? "line-through" : ""}`}
+				>
+					{item.tag.label || item.tag.key}
+				</span>
+				<span className="shrink-0 font-mono text-[10px]">{item.tag.group}</span>
+			</div>
+			<div className="mt-1 font-mono text-[11px]">
+				<RawTagValue value={item.tag.value} />
+			</div>
+		</li>
+	);
+}
+
+function RawTagsDiffView({
+	receipt,
+	report,
+	outputReport,
+	mode = "clean",
+}: {
+	receipt: CleanReceipt;
+	report: MetadataReport;
+	outputReport: MetadataReport | undefined;
+	mode?: "clean" | "edit";
+}) {
+	const t = useTranslations("Workspace");
+	const diff = diffRawTags(report.allTags, outputReport?.allTags);
+	return (
+		<div className="px-4 pb-5 pt-4 sm:px-5" data-raw-tags-diff="true">
+			<VerificationBanner receipt={receipt} mode={mode} />
+			<div className="mt-4 grid gap-3 sm:grid-cols-2">
+				<section className="rounded-compact bg-surface-2 p-3">
+					<div className="flex items-center justify-between gap-3">
+						<h3 className="text-xs font-medium text-faint">
+							{t("receipt.before")}
+						</h3>
+						<span className="font-mono text-[11px] tabular-nums text-faint">
+							{t("receipt.fields", { count: diff.before.length })}
+						</span>
+					</div>
+					{diff.before.length > 0 ? (
+						<ul className="mt-2 space-y-1.5">
+							{diff.before.map((item) => (
+								<RawTagDiffRow item={item} key={item.id} />
+							))}
+						</ul>
+					) : (
+						<p className="mt-2 text-xs text-muted">{t("receipt.noFields")}</p>
+					)}
+				</section>
+				<section className="rounded-compact bg-surface-2 p-3">
+					<div className="flex items-center justify-between gap-3">
+						<h3 className="text-xs font-medium text-faint">
+							{t("receipt.after")}
+						</h3>
+						<span className="font-mono text-[11px] tabular-nums text-faint">
+							{t("receipt.fields", { count: diff.after.length })}
+						</span>
+					</div>
+					{diff.after.length > 0 ? (
+						<ul className="mt-2 space-y-1.5">
+							{diff.after.map((item) => (
+								<RawTagDiffRow item={item} key={item.id} />
+							))}
+						</ul>
+					) : (
+						<p className="mt-2 text-xs text-muted">{t("receipt.noFields")}</p>
+					)}
+				</section>
+			</div>
+			<ReceiptNotices warnings={receipt.warnings} />
+		</div>
+	);
+}
+
 function ReceiptView({
 	receipt,
 	report,
@@ -673,47 +838,9 @@ function ReceiptView({
 	mode?: "clean" | "edit";
 }) {
 	const t = useTranslations("Workspace");
-	const writtenCount = receipt.retained.filter(
-		(entry) => entry.retainReason === "user-edit",
-	).length;
 	return (
 		<div className="px-4 pb-5 pt-4 sm:px-5">
-			<div
-				className={`flex items-start gap-3 rounded-compact px-4 py-3 ${receipt.verified ? "bg-success/12" : "bg-warning/12"}`}
-			>
-				{receipt.verified ? (
-					<ShieldCheck
-						className="mt-0.5 size-4 shrink-0 text-success"
-						aria-hidden="true"
-					/>
-				) : (
-					<AlertCircle
-						className="mt-0.5 size-4 shrink-0 text-warning"
-						aria-hidden="true"
-					/>
-				)}
-				<div>
-					<p
-						className={`text-sm font-medium ${receipt.verified ? "text-success" : "text-warning"}`}
-					>
-						{receipt.verified
-							? t(
-									mode === "edit"
-										? "receipt.editedVerified"
-										: "receipt.verified",
-								)
-							: t("receipt.unverified")}
-					</p>
-					<p className="mt-1 text-xs leading-5 text-muted">
-						{mode === "edit"
-							? t("receipt.editSummary", {
-									written: writtenCount,
-									removed: receipt.removed.length,
-								})
-							: t("receipt.summary", { count: receipt.removed.length })}
-					</p>
-				</div>
-			</div>
+			<VerificationBanner receipt={receipt} mode={mode} />
 			<div className="mt-4 grid gap-3 sm:grid-cols-2" data-receipt-diff="true">
 				<div className="rounded-compact bg-surface-2 p-3">
 					<div className="flex items-center justify-between gap-3">
@@ -764,14 +891,7 @@ function ReceiptView({
 					)}
 				</div>
 			</div>
-			{receipt.warnings.length > 0 ? (
-				<div className="mt-4 rounded-compact bg-warning/12 px-3 py-2 text-xs leading-5 text-warning">
-					<strong>{t("receipt.notices")}</strong>{" "}
-					{receipt.warnings
-						.map((warning) => warningText(t, warning))
-						.join("; ")}
-				</div>
-			) : null}
+			<ReceiptNotices warnings={receipt.warnings} />
 		</div>
 	);
 }
@@ -799,6 +919,7 @@ function FileCard({
 }) {
 	const t = useTranslations("Workspace");
 	const [tab, setTab] = useState<"overview" | "allFields">("overview");
+	const isResult = item.status === "cleaned" || item.status === "edited";
 	const isWorking =
 		item.status === "queued" ||
 		item.status === "reading" ||
@@ -808,6 +929,9 @@ function FileCard({
 	const hasPendingEdits = Boolean(
 		item.pendingEdits && Object.keys(item.pendingEdits).length > 0,
 	);
+	useEffect(() => {
+		if (isResult) setTab("overview");
+	}, [isResult]);
 	return (
 		<article
 			className="overflow-hidden rounded-card bg-surface"
@@ -873,7 +997,7 @@ function FileCard({
 										key={value}
 										onClick={() => {
 											setTab(value);
-											if (!item.expanded) onToggle();
+											if (!isResult && !item.expanded) onToggle();
 										}}
 										role="tab"
 										type="button"
@@ -937,7 +1061,7 @@ function FileCard({
 							{t("buttons.download")}
 						</button>
 					) : null}
-					{item.report ? (
+					{item.report && !isResult ? (
 						<button
 							className="inline-flex size-9 items-center justify-center rounded-control bg-surface-2 text-muted hover:bg-surface-hover hover:text-text"
 							type="button"
@@ -975,7 +1099,7 @@ function FileCard({
 						: friendlyError(t, item.error.code)}
 				</div>
 			) : null}
-			{item.report ? (
+			{item.report && !isResult ? (
 				<div
 					className={`grid transition-[grid-template-rows,opacity] duration-150 ease-out motion-reduce:transition-none ${item.expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
 					inert={!item.expanded}
@@ -994,12 +1118,21 @@ function FileCard({
 					</div>
 				</div>
 			) : null}
-			{item.receipt && item.report ? (
-				<ReceiptView
-					receipt={item.receipt}
-					report={item.report}
-					mode={item.status === "edited" ? "edit" : "clean"}
-				/>
+			{isResult && item.receipt && item.report ? (
+				tab === "allFields" ? (
+					<RawTagsDiffView
+						mode={item.status === "edited" ? "edit" : "clean"}
+						outputReport={item.outputReport}
+						receipt={item.receipt}
+						report={item.report}
+					/>
+				) : (
+					<ReceiptView
+						mode={item.status === "edited" ? "edit" : "clean"}
+						receipt={item.receipt}
+						report={item.report}
+					/>
+				)
 			) : null}
 		</article>
 	);
@@ -1088,11 +1221,12 @@ export function MetadataWorkspace() {
 			getWorkspacePool()
 				.clean(item.file, id)
 				.then((result) =>
-					// Collapse the report so the receipt is what the user sees;
-					// it stays reachable through the show-report toggle.
+					// Collapse the pre-clean report; the result view (Overview /
+					// All fields) takes over from here.
 					updateItem(id, {
 						status: "cleaned",
 						outputBytes: result.bytes,
+						outputReport: result.report,
 						receipt: result.receipt,
 						expanded: false,
 					}),
@@ -1153,10 +1287,11 @@ export function MetadataWorkspace() {
 			getWorkspacePool()
 				.edit(item.file, fields, id)
 				.then((result) =>
-					// Same as cleaning: let the receipt take the stage.
+					// Same as cleaning: the result view (Overview / All fields) takes over.
 					updateItem(id, {
 						status: "edited",
 						outputBytes: result.bytes,
+						outputReport: result.report,
 						receipt: result.receipt,
 						pendingEdits: undefined,
 						expanded: false,

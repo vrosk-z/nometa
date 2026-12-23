@@ -28,6 +28,7 @@ export type FileItem = {
 	report?: MetadataReport;
 	receipt?: CleanReceipt;
 	outputBytes?: Uint8Array;
+	outputReport?: MetadataReport;
 	pendingEdits?: PendingEdits;
 	fieldErrors?: FieldErrors;
 	error?: { code: string; message: string };

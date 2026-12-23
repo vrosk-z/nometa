@@ -28,12 +28,14 @@ export type WorkerResponse =
 			id: string;
 			bytes: Uint8Array;
 			receipt: CleanReceipt;
+			report: MetadataReport;
 	  }
 	| {
 			kind: "edited";
 			id: string;
 			bytes: ArrayBuffer;
 			receipt: CleanReceipt;
+			report: MetadataReport;
 	  }
 	| { kind: "zipped"; id: string; bytes: Uint8Array }
 	| { kind: "error"; id: string; code: string; message: string };

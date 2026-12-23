@@ -40,12 +40,16 @@ context.addEventListener(
 			if (request.kind === "clean") {
 				const bytes = new Uint8Array(await request.file.arrayBuffer());
 				const result = await clean(bytes, request.options);
+				const report = await inspect(result.bytes, {
+					filename: request.file.name,
+				});
 				context.postMessage(
 					{
 						kind: "cleaned",
 						id: request.id,
 						bytes: result.bytes,
 						receipt: result.receipt,
+						report,
 					} satisfies WorkerResponse,
 					{ transfer: [result.bytes.buffer] },
 				);
@@ -55,6 +59,9 @@ context.addEventListener(
 			if (request.kind === "edit") {
 				const bytes = new Uint8Array(await request.file.arrayBuffer());
 				const result = await edit(bytes, request.fields, request.options);
+				const report = await inspect(result.bytes, {
+					filename: request.file.name,
+				});
 				const editedBytes = result.bytes.slice().buffer;
 				context.postMessage(
 					{
@@ -62,6 +69,7 @@ context.addEventListener(
 						id: request.id,
 						bytes: editedBytes,
 						receipt: result.receipt,
+						report,
 					} satisfies WorkerResponse,
 					{ transfer: [editedBytes] },
 				);

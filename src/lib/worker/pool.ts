@@ -71,7 +71,11 @@ export class WorkerPool {
 		file: File,
 		ownerId: string,
 		options?: CleanOptions,
-	): Promise<{ bytes: Uint8Array; receipt: CleanReceipt }> {
+	): Promise<{
+		bytes: Uint8Array;
+		receipt: CleanReceipt;
+		report: MetadataReport;
+	}> {
 		return this.enqueue(
 			{ kind: "clean", id: this.nextId(), file, options },
 			file.size,
@@ -83,7 +87,11 @@ export class WorkerPool {
 					"Unexpected worker response.",
 				);
 			}
-			return { bytes: response.bytes, receipt: response.receipt };
+			return {
+				bytes: response.bytes,
+				receipt: response.receipt,
+				report: response.report,
+			};
 		});
 	}
 
@@ -92,7 +100,11 @@ export class WorkerPool {
 		fields: FieldEdit[],
 		ownerId: string,
 		options?: CleanOptions,
-	): Promise<{ bytes: Uint8Array; receipt: CleanReceipt }> {
+	): Promise<{
+		bytes: Uint8Array;
+		receipt: CleanReceipt;
+		report: MetadataReport;
+	}> {
 		return this.enqueue(
 			{ kind: "edit", id: this.nextId(), file, fields, options },
 			file.size,
@@ -107,6 +119,7 @@ export class WorkerPool {
 			return {
 				bytes: new Uint8Array(response.bytes),
 				receipt: response.receipt,
+				report: response.report,
 			};
 		});
 	}
