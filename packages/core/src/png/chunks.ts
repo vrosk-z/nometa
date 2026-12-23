@@ -28,6 +28,61 @@ export const PNG_SIGNATURE = [
 	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ] as const;
 
+/** PNG CRC-32 (IEEE 802.3), computed over chunk type + data. */
+const CRC_TABLE: Uint32Array = (() => {
+	const table = new Uint32Array(256);
+	for (let n = 0; n < 256; n += 1) {
+		let c = n;
+		for (let k = 0; k < 8; k += 1) {
+			c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+		}
+		table[n] = c >>> 0;
+	}
+	return table;
+})();
+
+export function crc32(bytes: Uint8Array): number {
+	let crc = 0xffffffff;
+	for (const b of bytes) {
+		crc = (CRC_TABLE[(crc ^ b) & 0xff] as number) ^ (crc >>> 8);
+	}
+	return (crc ^ 0xffffffff) >>> 0;
+}
+
+/** Build a complete PNG chunk: length + 4-byte type + data + CRC-32. */
+export function buildChunk(type: string, data: Uint8Array): Uint8Array {
+	if (type.length !== 4) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PNG chunk type must be 4 bytes, got "${type}".`,
+		);
+	}
+	const typeBytes = Uint8Array.from([
+		type.charCodeAt(0),
+		type.charCodeAt(1),
+		type.charCodeAt(2),
+		type.charCodeAt(3),
+	]);
+	const typeAndData = new Uint8Array(4 + data.length);
+	typeAndData.set(typeBytes, 0);
+	typeAndData.set(data, 4);
+
+	const chunk = new Uint8Array(4 + typeAndData.length + 4);
+	new DataView(chunk.buffer).setUint32(0, data.length, false);
+	chunk.set(typeAndData, 4);
+	new DataView(chunk.buffer).setUint32(
+		4 + typeAndData.length,
+		crc32(typeAndData),
+		false,
+	);
+	return chunk;
+}
+
+/** Build a complete eXIf chunk wrapping a raw TIFF stream (no "Exif\0\0"). */
+export function buildExifChunk(tiff: Uint8Array): Uint8Array {
+	return buildChunk("eXIf", tiff);
+}
+
 /** True when a chunk type is critical (first letter uppercase => bit 5 clear). */
 export function isCriticalChunk(type: string): boolean {
 	const first = type.charCodeAt(0);

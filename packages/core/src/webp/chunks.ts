@@ -112,3 +112,124 @@ export function parseWebp(bytes: Uint8Array): WebpStructure {
 
 	return { chunks, riffSize };
 }
+
+/** VP8X flags byte: EXIF flag bit (payload byte 0, bit 3). */
+export const VP8X_FLAG_EXIF = 0x08;
+
+/** Build a RIFF chunk: FourCC + 4-byte LE size + payload + pad-to-even byte. */
+export function buildChunk(fourcc: string, payload: Uint8Array): Uint8Array {
+	if (fourcc.length !== 4) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`WebP chunk FourCC must be 4 bytes, got "${fourcc}".`,
+		);
+	}
+	const padded = payload.length + (payload.length % 2);
+	const chunk = new Uint8Array(8 + padded);
+	for (let i = 0; i < 4; i += 1) chunk[i] = fourcc.charCodeAt(i);
+	new DataView(chunk.buffer).setUint32(4, payload.length, true);
+	chunk.set(payload, 8);
+	return chunk; // trailing pad byte (if any) is already zero
+}
+
+/** Read the canvas dimensions (width, height) from a VP8 or VP8L bitstream. */
+function canvasSize(
+	bytes: Uint8Array,
+	chunk: Chunk,
+): { width: number; height: number } {
+	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	if (chunk.fourcc === "VP8 ") {
+		// Lossy: 3-byte frame tag, 3-byte start code (0x9d 0x01 0x2a), then two
+		// 16-bit LE fields whose low 14 bits are width and height.
+		const base = chunk.payloadStart + 6;
+		const width = dv.getUint16(base, true) & 0x3fff;
+		const height = dv.getUint16(base + 2, true) & 0x3fff;
+		return { width, height };
+	}
+	if (chunk.fourcc === "VP8L") {
+		// Lossless: 1-byte signature (0x2f) then a 32-bit LE field packing
+		// (width-1):14, (height-1):14, alpha:1, version:3.
+		const bits = dv.getUint32(chunk.payloadStart + 1, true);
+		const width = (bits & 0x3fff) + 1;
+		const height = ((bits >> 14) & 0x3fff) + 1;
+		return { width, height };
+	}
+	throw new CoreError(
+		"INVALID_STRUCTURE",
+		`Cannot derive canvas size from a ${chunk.fourcc} chunk.`,
+	);
+}
+
+/** Build a 10-byte VP8X payload with the given flags and canvas dimensions. */
+function buildVp8xPayload(
+	flags: number,
+	width: number,
+	height: number,
+): Uint8Array {
+	const payload = new Uint8Array(10);
+	payload[0] = flags;
+	// bytes 1-3 reserved (0). Canvas dims are stored minus one, 24-bit LE.
+	const w = width - 1;
+	const h = height - 1;
+	payload[4] = w & 0xff;
+	payload[5] = (w >> 8) & 0xff;
+	payload[6] = (w >> 16) & 0xff;
+	payload[7] = h & 0xff;
+	payload[8] = (h >> 8) & 0xff;
+	payload[9] = (h >> 16) & 0xff;
+	return payload;
+}
+
+/**
+ * Append a raw-TIFF EXIF chunk to a valid stripped WebP and set the VP8X EXIF
+ * feature flag. If the file has no VP8X (simple lossy/lossless), a VP8X is
+ * created from the primary bitstream's canvas size and inserted right after
+ * the 12-byte RIFF header. Fixes the RIFF size field for the new length.
+ */
+export function embedExifChunk(
+	bytes: Uint8Array,
+	tiff: Uint8Array,
+): Uint8Array {
+	const exifChunk = buildChunk("EXIF", tiff);
+	const structure = parseWebp(bytes);
+	const vp8x = structure.chunks.find((c) => c.fourcc === "VP8X");
+
+	let out: Uint8Array;
+	if (vp8x) {
+		out = new Uint8Array(bytes.length + exifChunk.length);
+		out.set(bytes, 0);
+		out.set(exifChunk, bytes.length);
+		out[vp8x.payloadStart] =
+			(out[vp8x.payloadStart] as number) | VP8X_FLAG_EXIF;
+	} else {
+		const primary = structure.chunks.find(
+			(c) => c.fourcc === "VP8 " || c.fourcc === "VP8L",
+		);
+		if (!primary) {
+			throw new CoreError(
+				"INVALID_STRUCTURE",
+				"WebP has neither a VP8 nor VP8L image chunk.",
+			);
+		}
+		const { width, height } = canvasSize(bytes, primary);
+		const vp8xChunk = buildChunk(
+			"VP8X",
+			buildVp8xPayload(VP8X_FLAG_EXIF, width, height),
+		);
+		out = new Uint8Array(bytes.length + vp8xChunk.length + exifChunk.length);
+		out.set(bytes.subarray(0, 12), 0); // RIFF/WEBP header
+		let pos = 12;
+		out.set(vp8xChunk, pos);
+		pos += vp8xChunk.length;
+		out.set(bytes.subarray(12), pos); // remaining original chunks
+		pos += bytes.length - 12;
+		out.set(exifChunk, pos);
+	}
+
+	new DataView(out.buffer, out.byteOffset, out.byteLength).setUint32(
+		4,
+		out.length - 8,
+		true,
+	);
+	return out;
+}

@@ -1,6 +1,12 @@
+import { buildTiff } from "../exif-writer";
 import type { Entry, RetainedEntry } from "../report";
-import { type Chunk, parseWebp, type WebpStructure } from "./chunks";
-import { readEntries } from "./read";
+import {
+	type Chunk,
+	embedExifChunk,
+	parseWebp,
+	type WebpStructure,
+} from "./chunks";
+import { getWebpOrientation, loadTags, readEntries } from "./read";
 
 export interface StripResult {
 	bytes: Uint8Array;
@@ -12,13 +18,20 @@ export interface StripResult {
 export interface StripOptions {
 	removeC2pa: boolean;
 	keepTimestamps: boolean;
+	/**
+	 * Write a minimal EXIF chunk carrying only orientation when the source
+	 * orientation is non-default. edit() disables this because it writes its
+	 * own combined EXIF chunk carrying the edit fields plus orientation.
+	 */
+	orientationStub: boolean;
 }
 
 /**
  * Chunks kept verbatim by the allow-list. Everything not listed here is dropped.
  * VP8 /VP8L/VP8X/ANIM/ANMF/ALPH are image/structural payloads; ICCP is a
  * rendering colour profile we retain by policy. EXIF and XMP carry privacy
- * metadata and are the only metadata chunks WebP defines, so they are dropped.
+ * metadata and are dropped; a minimal EXIF orientation stub is appended when
+ * the source orientation is non-default.
  */
 const KEEP_CHUNKS = new Set([
 	"VP8 ",
@@ -35,29 +48,33 @@ const KEEP_CHUNKS = new Set([
 //   ICC = 0x20, Alpha = 0x10, EXIF = 0x08, XMP = 0x04, Animation = 0x02.
 // After dropping the EXIF and XMP chunks their feature bits must be cleared or a
 // decoder will look for chunks that no longer exist. The ICC bit stays as-is
-// because the ICCP chunk is retained.
+// because the ICCP chunk is retained; the EXIF bit is re-set by embedExifChunk
+// when an orientation stub is written.
 const VP8X_FLAG_EXIF = 0x08;
 const VP8X_FLAG_XMP = 0x04;
 
 /**
  * Lossless, policy-driven strip. Rebuilds the file from the allow-listed chunks,
- * then applies the two mandatory RIFF fixups: recompute the RIFF size field and
- * clear the VP8X EXIF/XMP feature-flag bits. Output is a valid WebP.
+ * then applies the mandatory RIFF fixups: recompute the RIFF size field and
+ * clear the VP8X EXIF/XMP feature-flag bits. Non-default orientation is kept via
+ * a minimal EXIF chunk (raw TIFF) plus the VP8X EXIF flag. Output is a valid
+ * WebP.
  */
 export function stripWebp(
 	bytes: Uint8Array,
 	options: StripOptions,
 ): StripResult {
 	const structure: WebpStructure = parseWebp(bytes);
-	const inventory = readEntries(bytes, structure);
+	const tags = loadTags(bytes);
+	const inventory = readEntries(bytes, structure, tags);
+	const orientation = getWebpOrientation(tags);
+	const needsOrientationStub =
+		options.orientationStub && orientation !== undefined && orientation !== 1;
 
 	const kept: Chunk[] = [];
-	const dropped: Chunk[] = [];
 	for (const chunk of structure.chunks) {
 		if (KEEP_CHUNKS.has(chunk.fourcc)) {
 			kept.push(chunk);
-		} else {
-			dropped.push(chunk);
 		}
 	}
 
@@ -68,7 +85,7 @@ export function stripWebp(
 		bodyLen += chunk.end - chunk.start;
 	}
 	const outLen = 12 + bodyLen;
-	const out = new Uint8Array(outLen);
+	let out: Uint8Array = new Uint8Array(outLen);
 	out.set(bytes.subarray(0, 12), 0);
 
 	let pos = 12;
@@ -93,11 +110,13 @@ export function stripWebp(
 		out[flagsOffset] = flags & ~(VP8X_FLAG_EXIF | VP8X_FLAG_XMP);
 	}
 
-	// Build receipt lists from the inventory. ICC (rendering) is retained; every
-	// privacy entry is removed. Orientation, when present, rides inside the EXIF
-	// chunk which is dropped wholesale, so it is reported removed (no stub: WebP
-	// stores orientation only in EXIF, and re-adding EXIF would reintroduce the
-	// very chunk we just cleared the flag for).
+	if (needsOrientationStub) {
+		out = embedExifChunk(out, buildTiff({}, orientation));
+	}
+
+	// Build receipt lists from the inventory. ICC (rendering) is retained;
+	// non-default orientation is retained only when its stub was actually
+	// written. Every privacy entry is removed.
 	const removed: Entry[] = [];
 	const retained: RetainedEntry[] = [];
 	const warnings: string[] = [];
@@ -105,6 +124,12 @@ export function stripWebp(
 	for (const entry of inventory) {
 		if (entry.key === "icc") {
 			retained.push({ ...entry, retainReason: "rendering" });
+		} else if (entry.key === "orientation") {
+			if (needsOrientationStub) {
+				retained.push({ ...entry, retainReason: "rendering" });
+			} else {
+				removed.push(entry);
+			}
 		} else {
 			removed.push(entry);
 		}

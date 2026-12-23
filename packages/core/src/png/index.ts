@@ -14,7 +14,10 @@ export const pngModule: FormatModule = {
 		return { entries, allTags };
 	},
 	strip: (bytes, options) =>
-		stripPng(bytes, { keepTimestamps: options.keepTimestamps }),
+		stripPng(bytes, {
+			keepTimestamps: options.keepTimestamps,
+			orientationStub: true,
+		}),
 	write: (bytes, fields, options) => writePng(bytes, fields, options),
 	verify: (bytes) => verifyPng(bytes),
 };

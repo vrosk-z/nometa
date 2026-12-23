@@ -18,7 +18,8 @@ export const webpModule: FormatModule = {
 	format: "webp",
 	detect: detectWebp,
 	inspect: (bytes) => inspectWebp(bytes),
-	strip: (bytes, options) => stripWebp(bytes, options),
+	strip: (bytes, options) =>
+		stripWebp(bytes, { ...options, orientationStub: true }),
 	write: (bytes, fields, options) => writeWebp(bytes, fields, options),
 	verify: (bytes) => verifyWebp(bytes),
 };

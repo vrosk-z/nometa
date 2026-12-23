@@ -23,9 +23,19 @@ function asRecord(obj: object | undefined): Record<string, TagLike> {
 	return (obj ?? {}) as Record<string, TagLike>;
 }
 
-function tagText(tag: TagLike | undefined): string | undefined {
+function tagText(tag: TagLike | TagLike[] | undefined): string | undefined {
 	if (!tag) {
 		return undefined;
+	}
+	if (Array.isArray(tag)) {
+		const parts: string[] = [];
+		for (const item of tag) {
+			const text = tagText(item);
+			if (text !== undefined) {
+				parts.push(text);
+			}
+		}
+		return parts.length > 0 ? parts.join(", ") : undefined;
 	}
 	if (typeof tag.description === "string" && tag.description.length > 0) {
 		return tag.description;
@@ -38,8 +48,20 @@ function tagText(tag: TagLike | undefined): string | undefined {
 		return String(v);
 	}
 	if (Array.isArray(v)) {
-		const joined = v.join(", ");
-		return joined.length > 0 ? joined : undefined;
+		const parts: string[] = [];
+		for (const item of v) {
+			if (typeof item === "string" && item.length > 0) {
+				parts.push(item);
+			} else if (typeof item === "number") {
+				parts.push(String(item));
+			} else if (typeof item === "object" && item !== null) {
+				const text = tagText(item as TagLike);
+				if (text !== undefined) {
+					parts.push(text);
+				}
+			}
+		}
+		return parts.length > 0 ? parts.join(", ") : undefined;
 	}
 	return undefined;
 }
@@ -93,6 +115,14 @@ const EXIF_FIELDS: FieldMap[] = [
 		id: "device.model",
 		key: "device.model",
 		label: "Camera model",
+		category: "privacy",
+		risk: { severity: "low", code: "DEVICE_MODEL" },
+	},
+	{
+		tag: "LensModel",
+		id: "device.lens",
+		key: "device.lens",
+		label: "Lens model",
 		category: "privacy",
 		risk: { severity: "low", code: "DEVICE_MODEL" },
 	},
@@ -186,7 +216,88 @@ const XMP_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "medium", code: "AUTHOR_IDENTITY" },
 	},
+	{
+		tag: "title",
+		id: "title.xmp",
+		key: "title",
+		label: "Title (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "description",
+		id: "description.xmp",
+		key: "description",
+		label: "Description (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "subject",
+		id: "subject.xmp",
+		key: "subject",
+		label: "Subject (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "City",
+		id: "location.city.xmp",
+		key: "location.city",
+		label: "City (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "CreateDate",
+		id: "timestamp.xmp.created",
+		key: "timestamp.created",
+		label: "Creation date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		tag: "ModifyDate",
+		id: "timestamp.xmp.modified",
+		key: "timestamp.modified",
+		label: "Modification date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		tag: "MetadataDate",
+		id: "timestamp.xmp.metadata",
+		key: "timestamp.modified",
+		label: "Metadata date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
 ];
+
+const SERIAL_PATTERN = /serialnumber/i;
+
+function pushSerialEntries(
+	entries: Entry[],
+	exif: Record<string, TagLike>,
+): void {
+	for (const [name, tag] of Object.entries(exif)) {
+		if (!SERIAL_PATTERN.test(name)) {
+			continue;
+		}
+		const value = tagText(tag);
+		if (value === undefined) {
+			continue;
+		}
+		entries.push({
+			id: `device.serial.${name}`,
+			category: "privacy",
+			key: "device.serial",
+			label: "Device serial number",
+			value,
+			risk: { severity: "high", code: "DEVICE_SERIAL" },
+		});
+	}
+}
 
 /** Numeric EXIF orientation (1-8) from a WebP EXIF chunk, if present. */
 export function getWebpOrientation(
@@ -252,6 +363,7 @@ export function readEntries(
 	const exif = asRecord(tags.exif);
 	pushFields(entries, exif, EXIF_FIELDS);
 	pushFields(entries, exif, EXIF_TIMESTAMPS);
+	pushSerialEntries(entries, exif);
 	pushFields(entries, asRecord(tags.xmp), XMP_FIELDS);
 
 	// Orientation (rendering): reported whenever present.

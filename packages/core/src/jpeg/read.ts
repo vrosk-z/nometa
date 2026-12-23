@@ -24,9 +24,19 @@ function asRecord(obj: object | undefined): Record<string, TagLike> {
 	return (obj ?? {}) as Record<string, TagLike>;
 }
 
-function tagText(tag: TagLike | undefined): string | undefined {
+function tagText(tag: TagLike | TagLike[] | undefined): string | undefined {
 	if (!tag) {
 		return undefined;
+	}
+	if (Array.isArray(tag)) {
+		const parts: string[] = [];
+		for (const item of tag) {
+			const text = tagText(item);
+			if (text !== undefined) {
+				parts.push(text);
+			}
+		}
+		return parts.length > 0 ? parts.join(", ") : undefined;
 	}
 	if (typeof tag.description === "string" && tag.description.length > 0) {
 		return tag.description;
@@ -39,8 +49,20 @@ function tagText(tag: TagLike | undefined): string | undefined {
 		return String(v);
 	}
 	if (Array.isArray(v)) {
-		const joined = v.join(", ");
-		return joined.length > 0 ? joined : undefined;
+		const parts: string[] = [];
+		for (const item of v) {
+			if (typeof item === "string" && item.length > 0) {
+				parts.push(item);
+			} else if (typeof item === "number") {
+				parts.push(String(item));
+			} else if (typeof item === "object" && item !== null) {
+				const text = tagText(item as TagLike);
+				if (text !== undefined) {
+					parts.push(text);
+				}
+			}
+		}
+		return parts.length > 0 ? parts.join(", ") : undefined;
 	}
 	return undefined;
 }
@@ -201,6 +223,62 @@ const XMP_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "medium", code: "AUTHOR_IDENTITY" },
 	},
+	{
+		tag: "title",
+		id: "title.xmp",
+		key: "title",
+		label: "Title (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "description",
+		id: "description.xmp",
+		key: "description",
+		label: "Description (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "subject",
+		id: "subject.xmp",
+		key: "subject",
+		label: "Subject (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "City",
+		id: "location.city.xmp",
+		key: "location.city",
+		label: "City (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "CreateDate",
+		id: "timestamp.xmp.created",
+		key: "timestamp.created",
+		label: "Creation date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		tag: "ModifyDate",
+		id: "timestamp.xmp.modified",
+		key: "timestamp.modified",
+		label: "Modification date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		tag: "MetadataDate",
+		id: "timestamp.xmp.metadata",
+		key: "timestamp.modified",
+		label: "Metadata date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
 ];
 
 const IPTC_FIELDS: FieldMap[] = [
@@ -209,6 +287,22 @@ const IPTC_FIELDS: FieldMap[] = [
 		id: "author.iptc",
 		key: "author.name",
 		label: "By-line",
+		category: "privacy",
+		risk: { severity: "high", code: "AUTHOR_IDENTITY" },
+	},
+	{
+		tag: "By-line Title",
+		id: "author.iptc.title",
+		key: "author.title",
+		label: "By-line title",
+		category: "privacy",
+		risk: { severity: "medium", code: "AUTHOR_IDENTITY" },
+	},
+	{
+		tag: "Writer/Editor",
+		id: "author.iptc.editor",
+		key: "author.name",
+		label: "Writer/editor",
 		category: "privacy",
 		risk: { severity: "high", code: "AUTHOR_IDENTITY" },
 	},
@@ -229,12 +323,116 @@ const IPTC_FIELDS: FieldMap[] = [
 		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
 	},
 	{
+		tag: "Headline",
+		id: "headline.iptc",
+		key: "headline",
+		label: "Headline",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Object Name",
+		id: "title.iptc",
+		key: "title",
+		label: "Object name",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Keywords",
+		id: "keywords.iptc",
+		key: "keywords",
+		label: "Keywords",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
 		tag: "City",
 		id: "location.city",
 		key: "location.city",
 		label: "City",
 		category: "privacy",
 		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Sub-location",
+		id: "location.sublocation",
+		key: "location.sublocation",
+		label: "Sub-location",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Province/State",
+		id: "location.state",
+		key: "location.state",
+		label: "Province/state",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Country/Primary Location Name",
+		id: "location.country",
+		key: "location.country",
+		label: "Country",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Country/Primary Location Code",
+		id: "location.countryCode",
+		key: "location.countryCode",
+		label: "Country code",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Credit",
+		id: "credit.iptc",
+		key: "credit",
+		label: "Credit",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Source",
+		id: "source.iptc",
+		key: "source",
+		label: "Source",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "Contact",
+		id: "contact.iptc",
+		key: "contact",
+		label: "Contact",
+		category: "privacy",
+		risk: { severity: "high", code: "AUTHOR_IDENTITY" },
+	},
+	{
+		tag: "Originating Program",
+		id: "software.iptc",
+		key: "software",
+		label: "Originating program",
+		category: "privacy",
+		risk: { severity: "low", code: "SOFTWARE" },
+	},
+	{
+		tag: "Date Created",
+		id: "timestamp.iptc.created",
+		key: "timestamp.created",
+		label: "Date created (IPTC)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		tag: "Digital Creation Date",
+		id: "timestamp.iptc.digital",
+		key: "timestamp.created",
+		label: "Digital creation date (IPTC)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
 	},
 ];
 

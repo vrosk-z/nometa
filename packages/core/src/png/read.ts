@@ -1,8 +1,16 @@
-import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
+import {
+	DOMParser,
+	type Document,
+	type Element,
+	type Node,
+	onErrorStopParsing,
+} from "@xmldom/xmldom";
 import * as ExifReader from "exifreader";
+import { unzlibSync } from "fflate";
+import { CoreError } from "../errors";
 import { buildAllTags } from "../exif-all-tags";
 import type { Category, Entry, RawTag, Risk } from "../report";
-import { type PngStructure, parsePng } from "./chunks";
+import { type PngChunk, type PngStructure, parsePng } from "./chunks";
 
 /**
  * Minimal shape of an ExifReader tag. The library's own types are a large
@@ -18,9 +26,19 @@ function asRecord(obj: object | undefined): Record<string, TagLike> {
 	return (obj ?? {}) as Record<string, TagLike>;
 }
 
-function tagText(tag: TagLike | undefined): string | undefined {
+function tagText(tag: TagLike | TagLike[] | undefined): string | undefined {
 	if (!tag) {
 		return undefined;
+	}
+	if (Array.isArray(tag)) {
+		const parts: string[] = [];
+		for (const item of tag) {
+			const text = tagText(item);
+			if (text !== undefined) {
+				parts.push(text);
+			}
+		}
+		return parts.length > 0 ? parts.join(", ") : undefined;
 	}
 	if (typeof tag.description === "string" && tag.description.length > 0) {
 		return tag.description;
@@ -33,23 +51,165 @@ function tagText(tag: TagLike | undefined): string | undefined {
 		return String(v);
 	}
 	if (Array.isArray(v)) {
-		const joined = v.join(", ");
-		return joined.length > 0 ? joined : undefined;
+		const parts: string[] = [];
+		for (const item of v) {
+			if (typeof item === "string" && item.length > 0) {
+				parts.push(item);
+			} else if (typeof item === "number") {
+				parts.push(String(item));
+			} else if (typeof item === "object" && item !== null) {
+				const text = tagText(item as TagLike);
+				if (text !== undefined) {
+					parts.push(text);
+				}
+			}
+		}
+		return parts.length > 0 ? parts.join(", ") : undefined;
 	}
 	return undefined;
 }
 
+/** One decoded PNG tEXt/zTXt/iTXt chunk. */
+export interface PngTextRecord {
+	type: "tEXt" | "zTXt" | "iTXt";
+	keyword: string;
+	value: string;
+}
+
+const XMP_TEXT_KEYWORD = "xml:com.adobe.xmp";
+const latin1 = new TextDecoder("latin1");
+const utf8 = new TextDecoder("utf-8");
+const utf8Encoder = new TextEncoder();
+
+function inflateText(
+	data: Uint8Array,
+	type: string,
+	keyword: string,
+): Uint8Array {
+	try {
+		return unzlibSync(data);
+	} catch (err) {
+		const detail = err instanceof Error ? err.message : String(err);
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`Malformed compressed ${type} chunk "${keyword}": ${detail}`,
+		);
+	}
+}
+
+function decodeTextChunk(bytes: Uint8Array, chunk: PngChunk): PngTextRecord {
+	const data = bytes.subarray(chunk.dataStart, chunk.dataEnd);
+	const keywordEnd = data.indexOf(0);
+	if (keywordEnd < 1) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PNG ${chunk.type} chunk at offset ${chunk.start} has no NUL-terminated keyword.`,
+		);
+	}
+	const keyword = latin1.decode(data.subarray(0, keywordEnd));
+
+	if (chunk.type === "tEXt") {
+		return {
+			type: "tEXt",
+			keyword,
+			value: latin1.decode(data.subarray(keywordEnd + 1)),
+		};
+	}
+
+	if (chunk.type === "zTXt") {
+		const method = data[keywordEnd + 1];
+		if (method !== 0) {
+			throw new CoreError(
+				"INVALID_STRUCTURE",
+				`PNG zTXt chunk "${keyword}" uses unsupported compression method ${method}.`,
+			);
+		}
+		const inflated = inflateText(
+			data.subarray(keywordEnd + 2),
+			"zTXt",
+			keyword,
+		);
+		return { type: "zTXt", keyword, value: latin1.decode(inflated) };
+	}
+
+	// iTXt: keyword NUL, compression flag, compression method, language tag NUL,
+	// translated keyword NUL, then UTF-8 text (optionally zlib-compressed).
+	const compressionFlag = data[keywordEnd + 1];
+	const compressionMethod = data[keywordEnd + 2];
+	if (compressionFlag !== 0 && compressionFlag !== 1) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PNG iTXt chunk "${keyword}" has invalid compression flag ${compressionFlag}.`,
+		);
+	}
+	let p = keywordEnd + 3;
+	const languageEnd = data.indexOf(0, p);
+	if (languageEnd < 0) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PNG iTXt chunk "${keyword}" is missing its language-tag terminator.`,
+		);
+	}
+	p = languageEnd + 1;
+	const translatedEnd = data.indexOf(0, p);
+	if (translatedEnd < 0) {
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PNG iTXt chunk "${keyword}" is missing its translated-keyword terminator.`,
+		);
+	}
+	p = translatedEnd + 1;
+	let textBytes = data.subarray(p);
+	if (compressionFlag === 1) {
+		if (compressionMethod !== 0) {
+			throw new CoreError(
+				"INVALID_STRUCTURE",
+				`PNG iTXt chunk "${keyword}" uses unsupported compression method ${compressionMethod}.`,
+			);
+		}
+		textBytes = inflateText(textBytes, "iTXt", keyword);
+	}
+	return { type: "iTXt", keyword, value: utf8.decode(textBytes) };
+}
+
 /**
- * Read all metadata ExifReader can see from the buffer. For PNG this covers the
- * eXIf chunk, iTXt XMP, and the pngText group (tEXt/zTXt keywords). XMP requires
- * an injected XML parser in Node/worker environments (no native DOMParser);
+ * Decode every tEXt/zTXt/iTXt chunk in document order. ExifReader's synchronous
+ * PNG path skips zTXt (compression is async-only there), so we walk the chunks
+ * ourselves to surface every text carrier and keep duplicate keywords distinct.
+ */
+export function readPngTextChunks(
+	bytes: Uint8Array,
+	structure: PngStructure,
+): PngTextRecord[] {
+	const records: PngTextRecord[] = [];
+	for (const chunk of structure.chunks) {
+		if (
+			chunk.type === "tEXt" ||
+			chunk.type === "zTXt" ||
+			chunk.type === "iTXt"
+		) {
+			records.push(decodeTextChunk(bytes, chunk));
+		}
+	}
+	return records;
+}
+
+/**
+ * Read all metadata ExifReader can see from the buffer, plus zTXt and other
+ * text-chunk values ExifReader's sync path skips. This covers the eXIf chunk,
+ * iTXt XMP, and the pngText group (tEXt/zTXt/iTXt keywords). XMP requires an
+ * injected XML parser in Node/worker environments (no native DOMParser);
  * `@xmldom/xmldom` with `onErrorStopParsing` is the documented mechanism and
  * avoids an infinite loop on malformed XML.
  */
-export function loadTags(bytes: Uint8Array): ExifReader.ExpandedTags {
+export function loadTags(
+	bytes: Uint8Array,
+	structure: PngStructure = parsePng(bytes),
+): ExifReader.ExpandedTags {
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	let tags: ExifReader.ExpandedTags;
 	try {
-		return ExifReader.loadView(view, {
+		tags = ExifReader.loadView(view, {
 			expanded: true,
 			includeUnknown: true,
 			domParser: new DOMParser({ onError: onErrorStopParsing }),
@@ -58,10 +218,40 @@ export function loadTags(bytes: Uint8Array): ExifReader.ExpandedTags {
 		// A file with no metadata at all is not an error for our purposes: the
 		// chunk walk still surfaces text/eXIf/tIME chunks directly.
 		if (err instanceof ExifReader.errors.MetadataMissingError) {
-			return {};
+			tags = {};
+		} else {
+			throw err;
 		}
-		throw err;
 	}
+	return mergeTextTags(tags, readPngTextChunks(bytes, structure));
+}
+
+function mergeTextTags(
+	tags: ExifReader.ExpandedTags,
+	textChunks: PngTextRecord[],
+): ExifReader.ExpandedTags {
+	// Copy through Object.fromEntries rather than assigning into a normal object:
+	// keywords like "__proto__" must become own data properties, never prototype
+	// mutations or inherited lookups.
+	const entries: [string, { value: string; description: string }][] =
+		Object.entries(tags.pngText ?? {});
+	const seen = new Set(entries.map(([keyword]) => keyword));
+	let changed = false;
+	for (const record of textChunks) {
+		if (record.keyword.toLowerCase() === XMP_TEXT_KEYWORD) {
+			continue; // represented by per-chunk XMP entries in readEntries
+		}
+		if (seen.has(record.keyword)) {
+			continue;
+		}
+		seen.add(record.keyword);
+		entries.push([
+			record.keyword,
+			{ value: record.value, description: record.value },
+		]);
+		changed = true;
+	}
+	return changed ? { ...tags, pngText: Object.fromEntries(entries) } : tags;
 }
 
 /** Numeric EXIF orientation (1-8) from a PNG eXIf chunk, if present. */
@@ -95,6 +285,14 @@ const EXIF_FIELDS: FieldMap[] = [
 		id: "device.model",
 		key: "device.model",
 		label: "Camera model",
+		category: "privacy",
+		risk: { severity: "low", code: "DEVICE_MODEL" },
+	},
+	{
+		tag: "LensModel",
+		id: "device.lens",
+		key: "device.lens",
+		label: "Lens model",
 		category: "privacy",
 		risk: { severity: "low", code: "DEVICE_MODEL" },
 	},
@@ -142,6 +340,14 @@ const EXIF_TIMESTAMPS: FieldMap[] = [
 		risk: { severity: "medium", code: "TIMESTAMP" },
 	},
 	{
+		tag: "DateTimeDigitized",
+		id: "timestamp.digitized",
+		key: "timestamp.digitized",
+		label: "Digitized date/time",
+		category: "privacy",
+		risk: { severity: "medium", code: "TIMESTAMP" },
+	},
+	{
 		tag: "DateTime",
 		id: "timestamp.modified",
 		key: "timestamp.modified",
@@ -180,16 +386,73 @@ const XMP_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "medium", code: "AUTHOR_IDENTITY" },
 	},
+	{
+		tag: "title",
+		id: "title.xmp",
+		key: "title",
+		label: "Title (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "description",
+		id: "description.xmp",
+		key: "description",
+		label: "Description (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "subject",
+		id: "subject.xmp",
+		key: "subject",
+		label: "Subject (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "City",
+		id: "location.city.xmp",
+		key: "location.city",
+		label: "City (XMP)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		tag: "CreateDate",
+		id: "timestamp.xmp.created",
+		key: "timestamp.created",
+		label: "Creation date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		tag: "ModifyDate",
+		id: "timestamp.xmp.modified",
+		key: "timestamp.modified",
+		label: "Modification date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		tag: "MetadataDate",
+		id: "timestamp.xmp.metadata",
+		key: "timestamp.modified",
+		label: "Metadata date (XMP)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
 ];
 
 /**
- * PNG text-chunk keywords that carry identifying metadata, mapped to report
- * entries. ExifReader exposes tEXt/zTXt/iTXt keywords under the `pngText`
- * group. "Raw profile type exif" is ImageMagick's classic EXIF-in-text hack and
- * is surfaced here as a privacy disclosure regardless of its (hex) payload.
+ * PNG text-chunk keywords that carry identifying metadata, keyed lower-case
+ * for case-insensitive matching. "Raw profile type exif" is ImageMagick's
+ * classic EXIF-in-text hack and is surfaced as a privacy disclosure regardless
+ * of its (hex) payload. Unrecognized keywords still get a generic entry so no
+ * text carrier is silently dropped from the report or receipt.
  */
-const PNG_TEXT_FIELDS: FieldMap[] = [
-	{
+const PNG_TEXT_FIELD_DEFS: Record<string, FieldMap> = {
+	author: {
 		tag: "Author",
 		id: "author.png",
 		key: "author.name",
@@ -197,7 +460,7 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "high", code: "AUTHOR_IDENTITY" },
 	},
-	{
+	artist: {
 		tag: "Artist",
 		id: "author.png.artist",
 		key: "author.name",
@@ -205,7 +468,7 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "high", code: "AUTHOR_IDENTITY" },
 	},
-	{
+	copyright: {
 		tag: "Copyright",
 		id: "author.png.copyright",
 		key: "author.copyright",
@@ -213,7 +476,7 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "medium", code: "AUTHOR_IDENTITY" },
 	},
-	{
+	software: {
 		tag: "Software",
 		id: "software.png",
 		key: "software",
@@ -221,7 +484,7 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "low", code: "SOFTWARE" },
 	},
-	{
+	comment: {
 		tag: "Comment",
 		id: "comment.png",
 		key: "comment",
@@ -229,7 +492,7 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
 	},
-	{
+	"creation time": {
 		tag: "Creation Time",
 		id: "timestamp.png",
 		key: "timestamp.created",
@@ -237,7 +500,7 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "low", code: "TIMESTAMP" },
 	},
-	{
+	description: {
 		tag: "Description",
 		id: "description.png",
 		key: "description",
@@ -245,7 +508,47 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
 	},
-	{
+	title: {
+		tag: "Title",
+		id: "title.png",
+		key: "title",
+		label: "Title",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	disclaimer: {
+		tag: "Disclaimer",
+		id: "disclaimer.png",
+		key: "disclaimer",
+		label: "Disclaimer",
+		category: "privacy",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	"date:create": {
+		tag: "date:create",
+		id: "timestamp.png.datecreate",
+		key: "timestamp.created",
+		label: "Creation time (PNG text)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	"date:modify": {
+		tag: "date:modify",
+		id: "timestamp.png.datemodify",
+		key: "timestamp.modified",
+		label: "Modification time (PNG text)",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	"date:timestamp": {
+		tag: "date:timestamp",
+		id: "timestamp.png.datetimestamp",
+		key: "timestamp.png",
+		label: "PNG timestamp",
+		category: "privacy",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	"raw profile type exif": {
 		tag: "Raw profile type exif",
 		id: "rawprofile.exif",
 		key: "rawprofile.exif",
@@ -253,23 +556,176 @@ const PNG_TEXT_FIELDS: FieldMap[] = [
 		category: "privacy",
 		risk: { severity: "high", code: "RAW_PROFILE_EXIF" },
 	},
-];
+	"raw profile type iptc": {
+		tag: "Raw profile type iptc",
+		id: "rawprofile.iptc",
+		key: "rawprofile.iptc",
+		label: "Embedded IPTC (raw profile)",
+		category: "privacy",
+		risk: { severity: "medium", code: "DESCRIPTIVE_METADATA" },
+	},
+};
+
+// Lookup goes through a Map: arbitrary chunk keywords such as "constructor" or
+// "__proto__" must never resolve inherited Object.prototype properties.
+const PNG_TEXT_FIELDS = new Map<string, FieldMap>(
+	Object.entries(PNG_TEXT_FIELD_DEFS),
+);
+
+const XMP_LOCAL_TAGS = new Map<string, string>(
+	XMP_FIELDS.map((field) => [field.tag.toLowerCase(), field.tag]),
+);
+
+function xmlLocalName(qualifiedName: string): string {
+	const colon = qualifiedName.indexOf(":");
+	return colon === -1 ? qualifiedName : qualifiedName.slice(colon + 1);
+}
+
+/**
+ * Map an XML element/attribute name to our canonical XMP field tag. Only
+ * namespace-qualified non-RDF names qualify: rdf:Description is structural and
+ * must never be mistaken for dc:description.
+ */
+function xmpTagForName(qualifiedName: string): string | undefined {
+	const colon = qualifiedName.indexOf(":");
+	if (colon < 1) {
+		return undefined;
+	}
+	const prefix = qualifiedName.slice(0, colon).toLowerCase();
+	if (prefix === "xmlns" || prefix === "rdf") {
+		return undefined;
+	}
+	return XMP_LOCAL_TAGS.get(qualifiedName.slice(colon + 1).toLowerCase());
+}
+
+function isXmlElement(node: Node): node is Element {
+	return node.nodeType === 1;
+}
+
+function visitXmlElements(root: Node, visit: (element: Element) => void): void {
+	for (let i = 0; i < root.childNodes.length; i += 1) {
+		const child = root.childNodes.item(i);
+		if (!child || !isXmlElement(child)) {
+			continue;
+		}
+		visit(child);
+		visitXmlElements(child, visit);
+	}
+}
+
+function xmpElementValue(element: Element): string | undefined {
+	const items: string[] = [];
+	visitXmlElements(element, (descendant) => {
+		if (xmlLocalName(descendant.nodeName).toLowerCase() === "li") {
+			const text = (descendant.textContent ?? "").trim();
+			if (text.length > 0) {
+				items.push(text);
+			}
+		}
+	});
+	if (items.length > 0) {
+		return items.join(", ");
+	}
+	const text = (element.textContent ?? "").trim();
+	return text.length > 0 ? text : undefined;
+}
+
+/**
+ * Parse the XMP fields this report maps out of a single iTXt XMP packet. Each
+ * PNG XMP carrier is parsed on its own so multiple packets do not overwrite
+ * each other. Malformed or field-less packets return undefined and the caller
+ * records a generic privacy entry for that carrier.
+ */
+function parseXmpChunkFields(xml: string): Record<string, TagLike> | undefined {
+	if (xml.trim().length === 0) {
+		return undefined;
+	}
+	let doc: Document;
+	try {
+		doc = new DOMParser({ onError: onErrorStopParsing }).parseFromString(
+			xml,
+			"application/xml",
+		);
+	} catch {
+		// Malformed XMP: the caller surfaces a generic presence entry instead.
+		return undefined;
+	}
+	const values = new Map<string, string[]>();
+	const collect = (tag: string, value: string): void => {
+		const text = value.trim();
+		if (text.length === 0) {
+			return;
+		}
+		const existing = values.get(tag);
+		if (existing) {
+			existing.push(text);
+		} else {
+			values.set(tag, [text]);
+		}
+	};
+
+	visitXmlElements(doc, (element) => {
+		for (let i = 0; i < element.attributes.length; i += 1) {
+			const attr = element.attributes.item(i);
+			if (!attr) {
+				continue;
+			}
+			const attrTag = xmpTagForName(attr.name);
+			if (attrTag) {
+				collect(attrTag, attr.value);
+			}
+		}
+		const elementTag = xmpTagForName(element.nodeName);
+		if (elementTag) {
+			const value = xmpElementValue(element);
+			if (value !== undefined) {
+				collect(elementTag, value);
+			}
+		}
+	});
+
+	if (values.size === 0) {
+		return undefined;
+	}
+	const fields: [string, TagLike][] = [];
+	for (const [tag, found] of values) {
+		fields.push([tag, { description: found.join(", ") }]);
+	}
+	return Object.fromEntries(fields);
+}
+
+const SERIAL_PATTERN = /serialnumber/i;
+
+function uniqueId(base: string, used: Set<string>): string {
+	let id = base;
+	let n = 2;
+	while (used.has(id)) {
+		id = `${base}.${n}`;
+		n += 1;
+	}
+	used.add(id);
+	return id;
+}
+
+function slugKeyword(keyword: string): string {
+	const slug = keyword
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-+|-+$/g, "");
+	return slug.length > 0 ? slug : "text";
+}
 
 function pushFields(
 	entries: Entry[],
 	group: Record<string, TagLike>,
 	fields: FieldMap[],
-	seen: Set<string>,
+	usedIds: Set<string>,
 ): void {
 	for (const f of fields) {
-		if (seen.has(f.key)) {
-			continue;
-		}
 		const value = tagText(group[f.tag]);
 		if (value !== undefined) {
-			seen.add(f.key);
 			entries.push({
-				id: f.id,
+				id: uniqueId(f.id, usedIds),
 				category: f.category,
 				key: f.key,
 				label: f.label,
@@ -280,21 +736,123 @@ function pushFields(
 	}
 }
 
+function pushSerialEntries(
+	entries: Entry[],
+	exif: Record<string, TagLike>,
+	usedIds: Set<string>,
+): void {
+	for (const [name, tag] of Object.entries(exif)) {
+		if (!SERIAL_PATTERN.test(name)) {
+			continue;
+		}
+		const value = tagText(tag);
+		if (value === undefined) {
+			continue;
+		}
+		entries.push({
+			id: uniqueId(`device.serial.${name}`, usedIds),
+			category: "privacy",
+			key: "device.serial",
+			label: "Device serial number",
+			value,
+			risk: { severity: "high", code: "DEVICE_SERIAL" },
+		});
+	}
+}
+
+function pushXmpPresenceEntry(
+	entries: Entry[],
+	chunk: PngTextRecord,
+	usedIds: Set<string>,
+): void {
+	entries.push({
+		id: uniqueId("xmp.png", usedIds),
+		category: "privacy",
+		key: "xmp",
+		label: "XMP metadata (PNG iTXt)",
+		value: `present (${utf8Encoder.encode(chunk.value).byteLength} bytes)`,
+		risk: { severity: "low", code: "XMP_METADATA" },
+	});
+}
+
+/**
+ * Account for every XMP iTXt carrier individually: each parseable packet emits
+ * its mapped fields with unique ids, and a malformed or field-less packet emits
+ * a generic presence entry so clean() never removes a carrier the report omitted.
+ */
+function pushXmpEntries(
+	entries: Entry[],
+	textChunks: PngTextRecord[],
+	tags: ExifReader.ExpandedTags,
+	usedIds: Set<string>,
+): void {
+	const xmpChunks = textChunks.filter(
+		(chunk) => chunk.keyword.toLowerCase() === XMP_TEXT_KEYWORD,
+	);
+	if (xmpChunks.length === 0) {
+		// Fallback for XMP ExifReader found without a matching iTXt chunk.
+		pushFields(entries, asRecord(tags.xmp), XMP_FIELDS, usedIds);
+		return;
+	}
+	for (const chunk of xmpChunks) {
+		const fields = parseXmpChunkFields(chunk.value);
+		if (fields) {
+			pushFields(entries, fields, XMP_FIELDS, usedIds);
+		} else {
+			pushXmpPresenceEntry(entries, chunk, usedIds);
+		}
+	}
+}
+
+function pushTextEntries(
+	entries: Entry[],
+	textChunks: PngTextRecord[],
+	usedIds: Set<string>,
+): void {
+	for (const chunk of textChunks) {
+		const lower = chunk.keyword.toLowerCase();
+		if (lower === XMP_TEXT_KEYWORD || chunk.value.length === 0) {
+			continue;
+		}
+		const field = PNG_TEXT_FIELDS.get(lower);
+		if (field) {
+			entries.push({
+				id: uniqueId(field.id, usedIds),
+				category: field.category,
+				key: field.key,
+				label: field.label,
+				value: chunk.value,
+				...(field.risk ? { risk: field.risk } : {}),
+			});
+			continue;
+		}
+		const slug = slugKeyword(chunk.keyword);
+		entries.push({
+			id: uniqueId(`png.text.${slug}`, usedIds),
+			category: "privacy",
+			key: `png.text.${slug}`,
+			label: `PNG text: ${chunk.keyword}`,
+			value: chunk.value,
+			risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+		});
+	}
+}
+
 /**
  * Produce all report entries for a PNG: metadata values via ExifReader (GPS,
- * EXIF, XMP, text-chunk keywords) plus chunk-level disclosures (tIME, iCCP) from
- * the walker. The structure is passed in so callers that already walked the file
- * (strip, verify) do not parse twice.
+ * EXIF, XMP) plus every text chunk (tEXt/zTXt/iTXt) and chunk-level disclosures
+ * (tIME, iCCP) from the walker. Each carrier keeps its own entry: EXIF, XMP and
+ * text chunks may each carry an author, and none of those values is hidden
+ * behind another. The structure is passed in so callers that already walked the
+ * file (strip, verify) do not parse twice.
  */
 export function readEntries(
 	bytes: Uint8Array,
 	structure: PngStructure,
-	tags = loadTags(bytes),
+	tags = loadTags(bytes, structure),
 ): Entry[] {
 	const entries: Entry[] = [];
-	// One entry per logical key: EXIF, XMP and text chunks can each carry an
-	// author; we surface the first and skip duplicates so the report is clean.
-	const seen = new Set<string>();
+	const usedIds = new Set<string>();
 
 	// GPS position (ExifReader pre-computes signed decimals with expanded:true).
 	const lat = tags.gps?.Latitude;
@@ -302,8 +860,9 @@ export function readEntries(
 	if (typeof lat === "number" && typeof lon === "number") {
 		const latStr = lat.toFixed(6);
 		const lonStr = lon.toFixed(6);
+		const id = uniqueId("gps.position", usedIds);
 		entries.push({
-			id: "gps.position",
+			id,
 			category: "privacy",
 			key: "gps.position",
 			label: "GPS position",
@@ -316,17 +875,32 @@ export function readEntries(
 		});
 	}
 
+	const textChunks = readPngTextChunks(bytes, structure);
 	const exif = asRecord(tags.exif);
-	pushFields(entries, exif, EXIF_FIELDS, seen);
-	pushFields(entries, exif, EXIF_TIMESTAMPS, seen);
-	pushFields(entries, asRecord(tags.xmp), XMP_FIELDS, seen);
-	pushFields(entries, asRecord(tags.pngText), PNG_TEXT_FIELDS, seen);
+	pushFields(entries, exif, EXIF_FIELDS, usedIds);
+	pushFields(entries, exif, EXIF_TIMESTAMPS, usedIds);
+	pushSerialEntries(entries, exif, usedIds);
+	pushXmpEntries(entries, textChunks, tags, usedIds);
+
+	// Orientation (rendering): reported whenever present.
+	const orientation = exif.Orientation;
+	if (orientation && typeof orientation.value === "number") {
+		entries.push({
+			id: uniqueId("orientation", usedIds),
+			category: "rendering",
+			key: "orientation",
+			label: "Orientation",
+			value: tagText(orientation) ?? String(orientation.value),
+		});
+	}
+
+	pushTextEntries(entries, textChunks, usedIds);
 
 	// tIME chunk: last-modification timestamp. Surfaced from the walker so it is
 	// caught even when no text/EXIF metadata is present.
 	if (structure.chunks.some((c) => c.type === "tIME")) {
 		entries.push({
-			id: "timestamp.chunk",
+			id: uniqueId("timestamp.chunk", usedIds),
 			category: "privacy",
 			key: "timestamp.modified",
 			label: "Modification time (tIME)",
@@ -338,7 +912,7 @@ export function readEntries(
 	// iCCP ICC color profile (rendering): preserved on strip.
 	if (structure.chunks.some((c) => c.type === "iCCP")) {
 		entries.push({
-			id: "icc",
+			id: uniqueId("icc", usedIds),
 			category: "rendering",
 			key: "icc",
 			label: "ICC color profile",
@@ -356,7 +930,7 @@ export function inspectPng(bytes: Uint8Array): {
 	structure: PngStructure;
 } {
 	const structure = parsePng(bytes);
-	const tags = loadTags(bytes);
+	const tags = loadTags(bytes, structure);
 	const entries = readEntries(bytes, structure, tags);
 	return { entries, allTags: buildAllTags(tags), structure };
 }
