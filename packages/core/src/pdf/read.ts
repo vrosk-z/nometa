@@ -1,13 +1,16 @@
 import { DOMParser, onErrorStopParsing } from "@xmldom/xmldom";
 import {
 	decodePDFRawStream,
+	PDFArray,
 	PDFDict,
 	type PDFDocument,
 	PDFDocument as PDFDocumentClass,
 	PDFHexString,
 	PDFName,
 	PDFNumber,
+	type PDFObject,
 	PDFRawStream,
+	PDFRef,
 	PDFStream,
 	PDFString,
 } from "pdf-lib";
@@ -182,33 +185,285 @@ export const INFO_FIELDS: InfoField[] = [
 /** Info key names preserved when keepTimestamps is set. */
 export const TIMESTAMP_INFO_NAMES = new Set(["CreationDate", "ModDate"]);
 
-interface XmpMetadata {
+function infoKeyText(name: PDFName): string {
+	return name.decodeText();
+}
+
+function formatInfoValue(value: PDFObject): string {
+	if (value instanceof PDFString || value instanceof PDFHexString) {
+		const text = value.decodeText();
+		return text.length > 0 ? text : "(empty)";
+	}
+	const text = value.toString();
+	return text.length > 0 ? text : "(empty)";
+}
+
+function readStandardInfoValue(
+	doc: PDFDocument,
+	field: InfoField,
+	raw: PDFObject | undefined,
+): string | undefined {
+	if (raw === undefined) {
+		return undefined;
+	}
+	if (raw instanceof PDFString || raw instanceof PDFHexString) {
+		try {
+			return field.read(doc);
+		} catch {
+			// Malformed dates and non-string values still surface their raw text
+			// instead of crashing inspection with a raw pdf-lib error.
+			return formatInfoValue(raw);
+		}
+	}
+	return formatInfoValue(raw);
+}
+
+/**
+ * A metadata reference found in the PDF object graph. Keyed `/Metadata` entries
+ * carry the owning dictionary and key; reachable unkeyed streams carry the
+ * owning container edge; fully orphaned metadata streams carry only the
+ * stream reference.
+ */
+export interface PdfMetadataRef {
+	owner?: PDFDict;
+	key?: PDFName;
+	array?: PDFArray;
+	arrayIndex?: number;
+	value: PDFObject;
+	resolved: PDFObject | undefined;
+	location: string;
+}
+
+function isMetadataStream(stream: PDFStream): boolean {
+	// XMP metadata streams are identified by /Type /Metadata. Bare /Subtype
+	// /XML also marks XFA form packets and other XML data streams, so it must
+	// not be treated as metadata on its own.
+	const type = stream.dict.get(PDFName.of("Type"));
+	return type instanceof PDFName && type.decodeText() === "Metadata";
+}
+
+function isMetadataStreamObject(
+	value: PDFObject | undefined,
+): value is PDFStream {
+	return value instanceof PDFStream && isMetadataStream(value);
+}
+
+function metadataLocationRank(location: string): number {
+	if (location === "catalog") {
+		return 0;
+	}
+	const page = /^page (\d+)$/.exec(location);
+	if (page?.[1]) {
+		return 1000 + Number.parseInt(page[1], 10);
+	}
+	return 2000;
+}
+
+function describeMetadataLocation(
+	doc: PDFDocument,
+	owner: PDFDict,
+	pageNumbers: ReadonlyMap<PDFDict, number>,
+): string {
+	const page = pageNumbers.get(owner);
+	if (page !== undefined) {
+		return `page ${page}`;
+	}
+	if (owner === doc.catalog) {
+		return "catalog";
+	}
+	const type = owner.get(PDFName.of("Type"));
+	if (type instanceof PDFName) {
+		const name = type.decodeText();
+		if (name.length > 0) {
+			return `${name} dictionary`;
+		}
+	}
+	return "document dictionary";
+}
+
+/**
+ * Walk the object graph and collect every `/Metadata` entry, every dictionary
+ * or array reference to a metadata stream, and every unkeyed stream object
+ * identified by `/Type /Metadata`. All indirect objects are seeded, so an
+ * orphaned stream is found and deleted too.
+ */
+export function collectMetadataRefs(doc: PDFDocument): PdfMetadataRef[] {
+	const pageNumbers = new Map<PDFDict, number>();
+	for (const [index, page] of doc.getPages().entries()) {
+		pageNumbers.set(page.node, index + 1);
+	}
+
+	const streamRefs = new Map<PDFStream, PDFRef>();
+	for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
+		if (object instanceof PDFStream) {
+			streamRefs.set(object, ref);
+		}
+	}
+
+	const refs: PdfMetadataRef[] = [];
+	const referencedStreams = new Set<PDFObject>();
+	const metadataStreams = new Map<PDFStream, PDFRef | undefined>();
+	const pending: PDFObject[] = [];
+	const visitedObjects = new Set<PDFObject>();
+	const visitedDicts = new Set<PDFDict>();
+
+	const root = doc.context.lookup(doc.context.trailerInfo.Root);
+	if (root) {
+		pending.push(root);
+	}
+	const info = getInfoDict(doc);
+	if (info) {
+		pending.push(info);
+	}
+	for (const [ref] of doc.context.enumerateIndirectObjects()) {
+		pending.push(ref);
+	}
+
+	let head = 0;
+	while (head < pending.length) {
+		const next = pending[head];
+		head += 1;
+		if (!next) {
+			continue;
+		}
+		let object: PDFObject = next;
+		if (object instanceof PDFRef) {
+			if (visitedObjects.has(object)) {
+				continue;
+			}
+			visitedObjects.add(object);
+			const resolved = doc.context.lookup(object);
+			if (!resolved) {
+				continue;
+			}
+			object = resolved;
+		}
+		if (visitedObjects.has(object)) {
+			continue;
+		}
+		visitedObjects.add(object);
+
+		if (object instanceof PDFArray) {
+			const items = object.asArray();
+			for (let index = 0; index < items.length; index += 1) {
+				const item = items[index];
+				if (!item) {
+					continue;
+				}
+				const resolved =
+					item instanceof PDFRef ? doc.context.lookup(item) : item;
+				if (isMetadataStreamObject(resolved)) {
+					refs.push({
+						array: object,
+						arrayIndex: index,
+						value: item,
+						resolved,
+						location: "unkeyed metadata stream",
+					});
+					referencedStreams.add(resolved);
+				}
+				pending.push(item);
+			}
+			continue;
+		}
+
+		let dict: PDFDict;
+		if (object instanceof PDFDict) {
+			dict = object;
+		} else if (object instanceof PDFStream) {
+			dict = object.dict;
+			if (isMetadataStream(object)) {
+				metadataStreams.set(object, streamRefs.get(object));
+			}
+		} else {
+			continue;
+		}
+		if (visitedDicts.has(dict)) {
+			continue;
+		}
+		visitedDicts.add(dict);
+
+		for (const [key, value] of dict.entries()) {
+			const resolved =
+				value instanceof PDFRef ? doc.context.lookup(value) : value;
+			if (key.asString() === "/Metadata") {
+				refs.push({
+					owner: dict,
+					key,
+					value,
+					resolved,
+					location: describeMetadataLocation(doc, dict, pageNumbers),
+				});
+				referencedStreams.add(resolved ?? value);
+			} else if (isMetadataStreamObject(resolved)) {
+				refs.push({
+					owner: dict,
+					key,
+					value,
+					resolved,
+					location: "unkeyed metadata stream",
+				});
+				referencedStreams.add(resolved);
+			}
+			pending.push(value);
+		}
+	}
+
+	for (const [stream, ref] of metadataStreams) {
+		if (referencedStreams.has(stream)) {
+			continue;
+		}
+		refs.push({
+			value: ref ?? stream,
+			resolved: stream,
+			location: "unkeyed metadata stream",
+		});
+	}
+
+	return refs.sort(
+		(a, b) =>
+			metadataLocationRank(a.location) - metadataLocationRank(b.location),
+	);
+}
+
+export interface XmpStreamMetadata {
+	location: string;
 	byteLength: number;
 	creator?: string;
 	title?: string;
 }
 
 /**
- * Read the catalog `/Metadata` XMP packet, if present. Decodes the (possibly
- * Flate-compressed) stream and extracts dc:creator / dc:title. Presence alone is
- * reported even when the packet is unreadable.
+ * Read every XMP `/Metadata` stream reachable in the document, decoding each
+ * (possibly Flate-compressed) stream and extracting dc:creator / dc:title.
+ * Presence alone is reported even when the packet is unreadable or not a raw
+ * stream. A stream referenced from multiple dictionaries is reported once.
  */
-export function readXmp(doc: PDFDocument): XmpMetadata | undefined {
-	const key = PDFName.of("Metadata");
-	if (!doc.catalog.has(key)) {
-		return undefined;
+export function readXmpStreams(doc: PDFDocument): XmpStreamMetadata[] {
+	const streams: XmpStreamMetadata[] = [];
+	const seen = new Set<PDFObject>();
+	for (const ref of collectMetadataRefs(doc)) {
+		const target = ref.resolved ?? ref.value;
+		if (seen.has(target)) {
+			continue;
+		}
+		seen.add(target);
+		const stream =
+			ref.resolved instanceof PDFRawStream ? ref.resolved : undefined;
+		if (!stream) {
+			streams.push({ location: ref.location, byteLength: 0 });
+			continue;
+		}
+		const decoded = decodePDFRawStream(stream).decode();
+		const text = new TextDecoder("utf-8", { fatal: false }).decode(decoded);
+		streams.push({
+			location: ref.location,
+			byteLength: decoded.length,
+			creator: extractXmpField(text, "creator"),
+			title: extractXmpField(text, "title"),
+		});
 	}
-	const stream = doc.catalog.lookupMaybe(key, PDFStream);
-	if (!(stream instanceof PDFRawStream)) {
-		return { byteLength: 0 };
-	}
-	const decoded = decodePDFRawStream(stream).decode();
-	const text = new TextDecoder("utf-8", { fatal: false }).decode(decoded);
-	return {
-		byteLength: decoded.length,
-		creator: extractXmpField(text, "creator"),
-		title: extractXmpField(text, "title"),
-	};
+	return streams;
 }
 
 /**
@@ -283,48 +538,79 @@ export function scanFeatures(doc: PDFDocument): {
 /** Produce all report entries for a loaded PDF: Info dict, XMP, signatures. */
 export function readPdfEntries(doc: PDFDocument): Entry[] {
 	const entries: Entry[] = [];
+	const info = getInfoDict(doc);
+	const standardNames = new Set(INFO_FIELDS.map((f) => f.infoName));
 
-	for (const f of INFO_FIELDS) {
-		const value = f.read(doc);
-		if (value !== undefined && value.length > 0) {
+	if (info) {
+		const rawInfo = new Map<string, PDFObject>();
+		for (const [name, value] of info.entries()) {
+			const resolved =
+				value instanceof PDFRef ? (doc.context.lookup(value) ?? value) : value;
+			rawInfo.set(infoKeyText(name), resolved);
+		}
+		for (const f of INFO_FIELDS) {
+			if (!rawInfo.has(f.infoName)) {
+				continue;
+			}
+			const raw = rawInfo.get(f.infoName);
+			const value = readStandardInfoValue(doc, f, raw);
+			if (value === undefined) {
+				continue;
+			}
 			entries.push({
 				id: f.id,
 				category: f.category,
 				key: f.key,
 				label: f.label,
-				value,
+				value: value.length > 0 ? value : "(empty)",
 				...(f.risk ? { risk: f.risk } : {}),
+			});
+		}
+		for (const [name, raw] of rawInfo) {
+			if (standardNames.has(name)) {
+				continue;
+			}
+			entries.push({
+				id: `custom.${name}`,
+				category: "privacy",
+				key: "custom",
+				label: `Custom property (${name})`,
+				value: formatInfoValue(raw),
+				risk: { severity: "medium", code: "CUSTOM_PROPERTY" },
 			});
 		}
 	}
 
-	const xmp = readXmp(doc);
-	if (xmp) {
+	const xmpStreams = readXmpStreams(doc);
+	for (const [index, xmp] of xmpStreams.entries()) {
+		const suffix = index === 0 ? "" : `.${index + 1}`;
+		const locationSuffix =
+			xmp.location === "catalog" ? "" : ` (${xmp.location})`;
 		entries.push({
-			id: "xmp.metadata",
+			id: `xmp.metadata${suffix}`,
 			category: "privacy",
 			key: "xmp",
-			label: "XMP metadata packet",
+			label: `XMP metadata packet${locationSuffix}`,
 			value:
 				xmp.byteLength > 0 ? `present (${xmp.byteLength} bytes)` : "present",
 			risk: { severity: "low", code: "XMP_METADATA" },
 		});
 		if (xmp.creator) {
 			entries.push({
-				id: "author.xmp",
+				id: `author.xmp${suffix}`,
 				category: "privacy",
 				key: "author.name",
-				label: "Author (XMP)",
+				label: `Author (XMP${locationSuffix ? `, ${xmp.location}` : ""})`,
 				value: xmp.creator,
 				risk: { severity: "high", code: "AUTHOR_IDENTITY" },
 			});
 		}
 		if (xmp.title) {
 			entries.push({
-				id: "title.xmp",
+				id: `title.xmp${suffix}`,
 				category: "privacy",
 				key: "title",
-				label: "Title (XMP)",
+				label: `Title (XMP${locationSuffix ? `, ${xmp.location}` : ""})`,
 				value: xmp.title,
 				risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
 			});
@@ -351,7 +637,7 @@ function buildAllTags(doc: PDFDocument): RawTag[] {
 	const info = getInfoDict(doc);
 	if (info) {
 		for (const [name, object] of info.entries()) {
-			const key = name.asString().replace(/^\//, "");
+			const key = infoKeyText(name);
 			const value =
 				object instanceof PDFString || object instanceof PDFHexString
 					? object.decodeText()
@@ -375,5 +661,15 @@ export async function inspectPdf(
 	bytes: Uint8Array,
 ): Promise<{ entries: Entry[]; allTags: RawTag[] }> {
 	const doc = await loadPdf(bytes);
-	return { entries: readPdfEntries(doc), allTags: buildAllTags(doc) };
+	try {
+		return { entries: readPdfEntries(doc), allTags: buildAllTags(doc) };
+	} catch (err) {
+		if (err instanceof CoreError) {
+			throw err;
+		}
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PDF metadata could not be read: ${(err as Error).message}`,
+		);
+	}
 }

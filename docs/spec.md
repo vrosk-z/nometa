@@ -147,10 +147,14 @@ Node runtime, not only in the browser.
 - **PDF: `pdf-lib@1.17.1`**: content-preserving rewrite (pages not
   rasterized), NOT "lossless": full reserialization, invalidates signatures.
   Correct procedure: load with `updateMetadata: false` (else pdf-lib injects
-  Producer/ModDate itself), explicitly delete Info dict entries, remove the
-  XMP `/Metadata` catalog reference AND the referenced stream object (else
-  pdf-lib serializes the orphan anyway). Encrypted/signed PDFs: detect and
-  reject/flag, not silently mangle. v1 covers Info dict + catalog XMP only;
+  Producer/ModDate itself), explicitly delete every Info dict entry (keeping
+  CreationDate/ModDate only when keepTimestamps is set), unlink every XMP
+  `/Metadata` reference anywhere in the object graph, and delete every metadata
+  stream object (`/Type /Metadata`), including unkeyed or orphaned streams
+  (else pdf-lib serializes the orphan anyway); bare `/Subtype /XML` streams
+  (XFA forms, XML data) are not metadata and stay intact. Encrypted/signed
+  PDFs: detect and reject/flag, not silently mangle. v1 covers all Info
+  dictionary keys + every XMP metadata stream in the object graph;
   attachments/embedded-image metadata are documented as out of scope.
 - **OPC (DOCX/XLSX/PPTX) + ZIP output: `fflate@0.8.3`**: active, streaming,
   typed-array native. Cleaned files go into the ZIP with ZipPassThrough
@@ -210,7 +214,7 @@ overclaims inference ("your home address").
 | JPEG | yes | yes, lossless | APP-segment walk per policy |
 | PNG | yes | yes, lossless | chunk keep-list (keep tRNS; XMP hides in iTXt) |
 | WebP | yes | yes, lossless | RIFF filter + VP8X/size fixup |
-| PDF | yes | yes, content-preserving | Info + catalog XMP; signed/encrypted → flagged |
+| PDF | yes | yes, content-preserving | all Info keys + all XMP streams in object graph; signed/encrypted → flagged |
 | DOCX | yes | yes, lossless | OPC repack, embedded images, comments/changes opt-in |
 | HEIC | no | no | never implemented in v1 (registry has no heic module); inspect + strip → roadmap |
 

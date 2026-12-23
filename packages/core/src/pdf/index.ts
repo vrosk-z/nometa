@@ -14,5 +14,5 @@ export const pdfModule: FormatModule = {
 	inspect: (bytes) => inspectPdf(bytes),
 	strip: (bytes, options) => stripPdf(bytes, options),
 	write: (bytes, fields, options) => writePdf(bytes, fields, options),
-	verify: (bytes) => verifyPdf(bytes),
+	verify: (bytes, options) => verifyPdf(bytes, options),
 };

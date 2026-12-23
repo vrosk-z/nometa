@@ -73,7 +73,10 @@ export interface FormatModule {
 		fields: FieldEdit[],
 		options: ResolvedCleanOptions,
 	): Awaitable<StripResult>;
-	verify(cleaned: Uint8Array): Awaitable<VerifyResult>;
+	verify(
+		cleaned: Uint8Array,
+		options?: ResolvedCleanOptions,
+	): Awaitable<VerifyResult>;
 }
 
 /** True when `bytes` begins with the given byte signature. */

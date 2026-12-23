@@ -42,7 +42,7 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 | JPEG | yes | yes | lossless | APP-segment walk per sanitization policy |
 | PNG | yes | yes | lossless | Chunk keep-list; XMP in `iTXt` |
 | WebP | yes | yes | lossless | RIFF filter, VP8X flag, size fixup |
-| PDF | yes | yes | content-preserving | Info dict and catalog XMP; encrypted rejected, signatures surfaced |
+| PDF | yes | yes | content-preserving | all Info keys and XMP streams anywhere in the object graph; encrypted rejected, signatures surfaced |
 | DOCX | yes | yes | lossless | OPC repack; comment/revision authors opt-in |
 
 Format detection inspects magic bytes rather than extensions or MIME types. Unlisted formats (including HEIC) are rejected.

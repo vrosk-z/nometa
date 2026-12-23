@@ -65,8 +65,9 @@ const PDF_EDITS: Partial<Record<EditableKey, PdfEditSpec>> = {
 };
 
 /**
- * Edit a PDF: run the metadata strip (which deletes every Info key and the XMP
- * packet), reload the cleaned bytes, then set exactly the provided Info fields.
+ * Edit a PDF: run the metadata strip (which deletes every Info key and every
+ * XMP `/Metadata` stream), reload the cleaned bytes, then set exactly the
+ * provided Info fields.
  * Because strip clears the whole Info dictionary, the output carries precisely
  * the written fields and nothing else: no residual to blank.
  *

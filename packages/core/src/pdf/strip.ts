@@ -1,8 +1,9 @@
-import { PDFName, PDFRef } from "pdf-lib";
+import { type PDFArray, PDFRef } from "pdf-lib";
+import { CoreError } from "../errors";
 import type { Entry, ResolvedCleanOptions, RetainedEntry } from "../report";
 import {
+	collectMetadataRefs,
 	getInfoDict,
-	INFO_FIELDS,
 	loadPdf,
 	readPdfEntries,
 	scanFeatures,
@@ -21,13 +22,14 @@ export interface StripResult {
  * save, but page content and layout are preserved byte-for-byte in their own
  * streams. Two surfaces are cleared:
  *
- *  1. Info dictionary: every standard key is DELETED (setting empty strings
+ *  1. Info dictionary: every key is DELETED, not blanked (setting empty strings
  *     leaves `/Title ()` behind, which exiftool still reports; deletion is the
- *     only way to make the field truly absent). Timestamps are kept only when
- *     keepTimestamps is set.
- *  2. XMP: the catalog `/Metadata` entry is removed AND the orphaned stream
- *     object is deleted from the context; a plain `catalog.delete` alone leaves
- *     the XMP bytes in the serialized output.
+ *     only way to make the field truly absent). CreationDate/ModDate are kept
+ *     only when keepTimestamps is set.
+ *  2. XMP: every `/Metadata` entry and every `/Type /Metadata` stream anywhere
+ *     in the object graph is unlinked, and each referenced stream object is
+ *     deleted from the context; a plain dictionary delete alone leaves the XMP
+ *     bytes in the serialized output.
  *
  * pdf-lib does not re-inject its own Producer on save (only on load with
  * updateMetadata), so no Producer sentinel is written.
@@ -37,29 +39,66 @@ export async function stripPdf(
 	options: ResolvedCleanOptions,
 ): Promise<StripResult> {
 	const doc = await loadPdf(bytes);
-	const inventory = readPdfEntries(doc);
-	const { signatures, images } = scanFeatures(doc);
+	let inventory: Entry[];
+	let signatures: number;
+	let images: number;
+	let metadataRefs: ReturnType<typeof collectMetadataRefs>;
+	try {
+		inventory = readPdfEntries(doc);
+		const features = scanFeatures(doc);
+		signatures = features.signatures;
+		images = features.images;
+		metadataRefs = collectMetadataRefs(doc);
+	} catch (err) {
+		if (err instanceof CoreError) {
+			throw err;
+		}
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PDF metadata could not be read: ${(err as Error).message}`,
+		);
+	}
 
 	const info = getInfoDict(doc);
 	const keptInfoNames = new Set<string>();
 	if (info) {
-		for (const f of INFO_FIELDS) {
-			if (options.keepTimestamps && TIMESTAMP_INFO_NAMES.has(f.infoName)) {
-				keptInfoNames.add(f.infoName);
+		for (const [name] of info.entries()) {
+			const key = name.decodeText();
+			if (options.keepTimestamps && TIMESTAMP_INFO_NAMES.has(key)) {
+				keptInfoNames.add(key);
 				continue;
 			}
-			info.delete(PDFName.of(f.infoName));
+			info.delete(name);
 		}
 	}
 
-	// Remove the XMP metadata stream: unlink from the catalog and delete the
-	// orphaned object so its bytes are not serialized.
-	const metadataKey = PDFName.of("Metadata");
-	const metadataRef = doc.catalog.get(metadataKey);
-	if (metadataRef instanceof PDFRef) {
-		doc.context.delete(metadataRef);
+	// Unlink every XMP /Metadata reference in the object graph and delete the
+	// stream objects so their bytes are not serialized. Unkeyed streams are
+	// removed by deleting their indirect object; references from non-Metadata
+	// keys or arrays are unlinked to leave no dangling stream reference.
+	const arrayRemovals = new Map<PDFArray, Set<number>>();
+	for (const metadata of metadataRefs) {
+		if (metadata.owner && metadata.key) {
+			metadata.owner.delete(metadata.key);
+		}
+		if (metadata.array && metadata.arrayIndex !== undefined) {
+			let indices = arrayRemovals.get(metadata.array);
+			if (!indices) {
+				indices = new Set();
+				arrayRemovals.set(metadata.array, indices);
+			}
+			indices.add(metadata.arrayIndex);
+		}
+		if (metadata.value instanceof PDFRef) {
+			doc.context.delete(metadata.value);
+		}
 	}
-	doc.catalog.delete(metadataKey);
+	for (const [array, indices] of arrayRemovals) {
+		const descending = [...indices].sort((a, b) => b - a);
+		for (const index of descending) {
+			array.remove(index);
+		}
+	}
 
 	const out = await doc.save({ useObjectStreams: true });
 

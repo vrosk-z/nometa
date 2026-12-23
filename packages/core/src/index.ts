@@ -89,7 +89,7 @@ export async function clean(
 	const resolved = CleanOptionsSchema.parse(options ?? {});
 	const module = resolveModule(bytes);
 	const result = await module.strip(bytes, resolved);
-	const { verified, leftovers } = await module.verify(result.bytes);
+	const { verified, leftovers } = await module.verify(result.bytes, resolved);
 
 	const warnings = [...result.warnings];
 	for (const leftover of leftovers) {
@@ -198,7 +198,7 @@ export async function edit(
 	const written = result.retained.filter((e) => e.retainReason === "user-edit");
 
 	// Independent verify: any surviving privacy entry must be an intended write.
-	const { leftovers } = await module.verify(result.bytes);
+	const { leftovers } = await module.verify(result.bytes, resolved);
 	const realLeftovers = leftovers.filter((l) => !isWrittenValue(l, written));
 
 	const warnings = [...result.warnings];
