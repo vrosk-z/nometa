@@ -308,21 +308,6 @@ function ReportView({
 			className="px-4 pb-5 pt-4 sm:px-5"
 			data-report-readonly={editable ? "false" : "true"}
 		>
-			<div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-				<div className="flex flex-wrap items-center gap-2">
-					<p className="text-xs font-medium text-faint">{t("report.title")}</p>
-					{editable ? null : (
-						<span className="rounded-small bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-muted">
-							{t("report.readOnly")}
-						</span>
-					)}
-				</div>
-				<p className="font-mono text-xs tabular-nums text-faint">
-					{t("report.scanned", {
-						bytes: formatBytes(t, report.byteLength),
-					})}
-				</p>
-			</div>
 			{tab === "allFields" ? (
 				<RawTagsView allTags={report.allTags} />
 			) : report.entries.length === 0 ? (
@@ -544,7 +529,7 @@ function EntryRow({
 								entry.category !== "privacy"
 									? "bg-surface-3 text-muted"
 									: pendingEdit?.kind === "written"
-										? "bg-accent text-accent-text"
+										? "bg-success/12 text-success"
 										: pendingEdit?.kind === "kept"
 											? "bg-success/12 text-success"
 											: "bg-danger/12 text-danger"
@@ -564,16 +549,6 @@ function EntryRow({
 											? t("editor.willKeep")
 											: t("editor.willRemove")}
 							</span>
-							{key && pendingEdit?.kind === "written" ? (
-								<button
-									aria-label={t("editor.clearChange", { field: label })}
-									className="inline-flex size-4 shrink-0 items-center justify-center rounded-full hover:bg-current/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
-									onClick={clearChange}
-									type="button"
-								>
-									<X className="size-3" aria-hidden="true" />
-								</button>
-							) : null}
 						</span>
 						{key ? (
 							<>
@@ -582,11 +557,16 @@ function EntryRow({
 									aria-label={t("editor.editValue", { field: label })}
 									className={`inline-flex size-7 items-center justify-center rounded-small ${
 										editing
-											? "bg-accent text-accent-text"
+											? "bg-success text-accent-text"
 											: "bg-surface-3 text-muted hover:bg-surface-hover hover:text-text"
 									}`}
 									onClick={() => {
 										setDraft("");
+										if (pendingEdit?.kind === "written") {
+											clearChange();
+											setEditing(false);
+											return;
+										}
 										setEditing((current) => !current);
 									}}
 									type="button"
@@ -662,9 +642,7 @@ function DiffEntry({
 			data-receipt-state={state}
 			data-retain-reason={retainReason}
 		>
-			<span
-				className={`min-w-0 flex-1 truncate ${state === "removed" ? "line-through" : ""}`}
-			>
+			<span className="min-w-0 flex-1 truncate">
 				{entryLabel(t, entry)}
 				{retainReason === "user-edit" ? `: ${entry.value}` : ""}
 			</span>
@@ -753,9 +731,7 @@ function RawTagDiffRow({ item }: { item: RawTagDiffItem }) {
 			data-raw-tag-key={item.tag.key}
 		>
 			<div className="flex items-baseline justify-between gap-2">
-				<span
-					className={`min-w-0 break-words font-medium ${item.state === "removed" ? "line-through" : ""}`}
-				>
+				<span className="min-w-0 break-words font-medium">
 					{item.tag.label || item.tag.key}
 				</span>
 				<span className="shrink-0 font-mono text-[10px]">{item.tag.group}</span>

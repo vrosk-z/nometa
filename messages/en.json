@@ -62,13 +62,10 @@
 			"zip": "The ZIP could not be created."
 		},
 		"report": {
-			"title": "Metadata report",
-			"scanned": "{bytes} scanned",
 			"empty": "No supported metadata was found in this file.",
 			"tabOverview": "Overview",
 			"tabAllFields": "All fields",
-			"noRawTags": "No metadata found in this file.",
-			"readOnly": "Read only"
+			"noRawTags": "No metadata found in this file."
 		},
 		"byteUnits": {
 			"b": "B",
@@ -123,7 +120,6 @@
 			"inputLabel": "New value for {field}",
 			"keepOriginal": "Keep original value",
 			"stopKeeping": "Stop keeping original value",
-			"clearChange": "Remove change for {field}",
 			"stateChanged": "{field}: {state}",
 			"invalidValue": "This value is not valid.",
 			"unsupported": "Editing is not supported for this format.",
