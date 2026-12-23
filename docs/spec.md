@@ -152,10 +152,15 @@ Node runtime, not only in the browser.
   `/Metadata` reference anywhere in the object graph, and delete every metadata
   stream object (`/Type /Metadata`), including unkeyed or orphaned streams
   (else pdf-lib serializes the orphan anyway); bare `/Subtype /XML` streams
-  (XFA forms, XML data) are not metadata and stay intact. Encrypted/signed
-  PDFs: detect and reject/flag, not silently mangle. v1 covers all Info
-  dictionary keys + every XMP metadata stream in the object graph;
-  attachments/embedded-image metadata are documented as out of scope.
+  (XFA forms, XML data) are not metadata and stay intact. Scrub annotation
+  metadata (author, contents, subject, dates, name) and AcroForm field
+  tooltip/mapping-name fields while preserving annotation geometry and form
+  structure, then garbage-collect unreachable indirect objects before saving so
+  orphaned Info values and streams cannot leak. Encrypted/signed PDFs: detect
+  and reject/flag, not silently mangle. v1 covers all Info dictionary keys, every
+  XMP metadata stream in the object graph, and annotation/form-field metadata;
+  metadata inside attachments and embedded images is documented as out of
+  scope.
 - **OPC (DOCX/XLSX/PPTX) + ZIP output: `fflate@0.8.3`**: active, streaming,
   typed-array native. Cleaned files go into the ZIP with ZipPassThrough
   (stored, no re-deflate). OPC sanitize covers docProps/*, comments, RSIDs,
@@ -196,7 +201,8 @@ of "all metadata is mathematically absent":
    an explicit user choice, never silently as "unknown segment".
 4. **Content-changing operations: opt-in only:** removing comments,
    accepting/rejecting tracked changes (DOCX "accepted" changes remain in
-   XML: blanking authors ≠ removing text; UI says so honestly).
+   XML across body, note, comment, and glossary parts: blanking authors ≠
+   removing text; UI says so honestly).
 5. **Unknown segments/chunks: removed but disclosed** in the report by name.
 6. **Cleaning receipt:** every cleaned file gets a report of removed fields,
    retained fields *with reasons*, warnings, and the verification result;
@@ -214,8 +220,8 @@ overclaims inference ("your home address").
 | JPEG | yes | yes, lossless | APP-segment walk per policy |
 | PNG | yes | yes, lossless | chunk keep-list (keep tRNS; XMP hides in iTXt) |
 | WebP | yes | yes, lossless | RIFF filter + VP8X/size fixup |
-| PDF | yes | yes, content-preserving | all Info keys + all XMP streams in object graph; signed/encrypted → flagged |
-| DOCX | yes | yes, lossless | OPC repack, embedded images, comments/changes opt-in |
+| PDF | yes | yes, content-preserving | all Info keys, all XMP streams in object graph, annotation/form metadata; signed/encrypted → flagged |
+| DOCX | yes | yes, lossless | OPC repack; document/headers/footers/footnotes/endnotes/comments/glossary authors + rsid elements/attributes; embedded images reported; comments/changes opt-in |
 | HEIC | no | no | never implemented in v1 (registry has no heic module); inspect + strip → roadmap |
 
 Roadmap (explicitly out of committed v1): XLSX/PPTX, HEIC conversion,

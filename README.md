@@ -42,8 +42,8 @@ Live demo: [meta.xook.duckdns.org](https://meta.xook.duckdns.org)
 | JPEG | yes | yes | lossless | APP-segment walk per sanitization policy |
 | PNG | yes | yes | lossless | Chunk keep-list; XMP in `iTXt` |
 | WebP | yes | yes | lossless | RIFF filter, VP8X flag, size fixup |
-| PDF | yes | yes | content-preserving | all Info keys and XMP streams anywhere in the object graph; encrypted rejected, signatures surfaced |
-| DOCX | yes | yes | lossless | OPC repack; comment/revision authors opt-in |
+| PDF | yes | yes | content-preserving | all Info keys, XMP streams anywhere in the object graph, annotation and form-field metadata; unreferenced objects dropped; encrypted rejected, signatures surfaced |
+| DOCX | yes | yes | lossless | OPC repack; authors and rsid metadata stripped across WordprocessingML parts; comments/tracked-change content opt-in |
 
 Format detection inspects magic bytes rather than extensions or MIME types. Unlisted formats (including HEIC) are rejected.
 
@@ -109,7 +109,7 @@ Optional real-camera fixtures can be downloaded with `packages/core/test/fixture
 
 - HEIC and unlisted formats are rejected.
 - PDF cleaning rewrites the file while keeping pages intact and invalidates digital signatures (surfaced in the report). Encrypted PDFs are rejected. Metadata inside attachments and embedded images is out of scope.
-- DOCX author blanking does not remove accepted revision text from the document body.
+- DOCX cleaning covers document, headers/footers, footnotes, endnotes, comments, glossary, and other WordprocessingML parts for author identities, tracked changes, and rsid metadata. Author blanking does not remove revision text, and embedded-image metadata is reported but not cleaned.
 - Minimal EXIF orientation stubs and ICC profiles are kept so images render properly; both are reported in the receipt.
 
 ## Links and license
