@@ -1,9 +1,7 @@
-import { notFound } from "next/navigation";
-import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { setRequestLocale } from "next-intl/server";
+import { LocaleProvider } from "@/components/locale-provider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { routing } from "@/i18n/routing";
+import { getRequestLocale } from "@/i18n/server";
 import { DEFAULT_COLOR_THEME, themeBootstrapScript } from "@/lib/theme";
 import "@fontsource/golos-text/cyrillic-400.css";
 import "@fontsource/golos-text/cyrillic-500.css";
@@ -17,27 +15,14 @@ import "@fontsource/spectral/cyrillic-400.css";
 import "@fontsource/spectral/cyrillic-500.css";
 import "@fontsource/spectral/latin-400.css";
 import "@fontsource/spectral/latin-500.css";
-import "../globals.css";
-
-export function generateStaticParams() {
-	return routing.locales.map((locale) => ({ locale }));
-}
-
-export const dynamicParams = false;
+import "./globals.css";
 
 const THEME_BOOTSTRAP_SCRIPT = themeBootstrapScript();
 
-export default async function LocaleLayout({
+export default async function RootLayout({
 	children,
-	params,
-}: Readonly<{
-	children: React.ReactNode;
-	params: Promise<{ locale: string }>;
-}>) {
-	const { locale } = await params;
-	if (!hasLocale(routing.locales, locale)) notFound();
-
-	setRequestLocale(locale);
+}: Readonly<{ children: React.ReactNode }>) {
+	const locale = await getRequestLocale();
 
 	return (
 		<html
@@ -53,11 +38,11 @@ export default async function LocaleLayout({
 				<script id="theme-init">{THEME_BOOTSTRAP_SCRIPT}</script>
 			</head>
 			<body className="flex min-h-dvh flex-col bg-bg text-text antialiased">
-				<NextIntlClientProvider>
+				<LocaleProvider initialLocale={locale}>
 					<SiteHeader />
 					{children}
 					<SiteFooter />
-				</NextIntlClientProvider>
+				</LocaleProvider>
 			</body>
 		</html>
 	);

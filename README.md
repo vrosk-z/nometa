@@ -33,7 +33,7 @@ Live demo: [meta.vrosk.duckdns.org](https://meta.vrosk.duckdns.org/#blue)
 - Inline editor for every simple metadata field: camera/device make/model/lens/serials and software; author, copyright, title, subject/keywords, headline, credit, source, contact, location, timestamps, GPS; image comment/disclaimer; PDF creator/producer and custom Info keys; DOCX core/extended/custom properties
 - Before/after diff receipt verified by re-scanning the cleaned bytes
 - Stateless REST API (`/api/v1/inspect`, `/api/v1/clean`) powered by `@nometa/core`
-- i18n `ru/en`, light/dark modes, three color themes (`orange`, `blue`, `green`; default `blue`), shareable `/#orange`, `/#blue`, `/#green` links
+- i18n `ru/en` on clean URLs (no `/en` or `/ru` prefix; locale via cookie/Accept-Language with legacy prefix redirects), light/dark modes, three color themes (`orange`, `blue`, `green`; default `blue`), shareable `/#orange`, `/#blue`, `/#green` links
 
 ## Supported formats
 
@@ -71,7 +71,7 @@ Requires Node.js 26 and npm:
 
 ```bash
 npm install
-npm run dev   # http://localhost:3000 (redirects to /en or /ru)
+npm run dev   # http://localhost:3000 (clean URLs; locale from cookie/Accept-Language)
 ```
 
 ### Docker or Podman
@@ -93,7 +93,7 @@ curl -X POST http://localhost:3000/api/v1/inspect -F file=@photo.jpg
 curl -X POST http://localhost:3000/api/v1/clean -F file=@photo.jpg -o photo-clean.jpg
 ```
 
-`/clean` returns `X-NoMeta-Verified` (`true`/`false`) and `X-NoMeta-Removed-Count`. Default limits in `src/app/api/v1/_shared.ts`: 4 MB max request body (`413`), 20 req/min per IP and 60 req/min global (`429`). API docs live at `/en/developers` and `/ru/developers`.
+`/clean` returns `X-NoMeta-Verified` (`true`/`false`) and `X-NoMeta-Removed-Count`. Default limits in `src/app/api/v1/_shared.ts`: 4 MB max request body (`413`), 20 req/min per IP and 60 req/min global (`429`). API docs live at `/developers` (Russian via the locale cookie or `Accept-Language`; legacy `/ru/*` URLs redirect here).
 
 ## Checks
 

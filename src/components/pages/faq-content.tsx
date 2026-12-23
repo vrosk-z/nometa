@@ -1,17 +1,9 @@
-import type { Metadata } from "next";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+"use client";
+
+import { useTranslations } from "next-intl";
+import { PortfolioLink } from "@/components/portfolio-link";
 import { ArticleShell, FaqJsonLd, FaqSection } from "@/components/seo-page";
 import { Link } from "@/i18n/navigation";
-import type { Locale } from "@/i18n/routing";
-import { localizedMetadata } from "@/lib/site";
-
-type Props = { params: Promise<{ locale: Locale }> };
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-	const { locale } = await params;
-	const t = await getTranslations({ locale, namespace: "Metadata.faq" });
-	return localizedMetadata(locale, "/faq", t("title"), t("description"));
-}
 
 const REPO_URL = "https://github.com/vrosk-z/nometa";
 
@@ -31,10 +23,9 @@ const STACK_TAGS = [
 	"Biome",
 ] as const;
 
-export default async function FaqPage({ params }: Props) {
-	const { locale } = await params;
-	setRequestLocale(locale);
-	const t = await getTranslations("FaqPage");
+export function FaqContent() {
+	const t = useTranslations("FaqPage");
+	const tFooter = useTranslations("Footer");
 	const faq = Array.from({ length: 8 }, (_, index) => index + 1).map(
 		(number) => ({
 			question: t(`questions.q${number}`),
@@ -62,14 +53,9 @@ export default async function FaqPage({ params }: Props) {
 				<div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-line border-t pt-4 text-sm">
 					<span className="text-faint">{t("about.license")}</span>
 					<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-						<a
-							href="https://vrosk-z.github.io/"
-							target="_blank"
-							rel="noopener noreferrer"
-							className="text-muted hover:text-text"
-						>
-							{locale === "ru" ? "Портфолио" : "Portfolio"}
-						</a>
+						<PortfolioLink className="text-muted hover:text-text">
+							{tFooter("portfolio")}
+						</PortfolioLink>
 						<a
 							href="https://t.me/vrosk"
 							target="_blank"

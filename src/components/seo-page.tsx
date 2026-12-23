@@ -1,11 +1,14 @@
+"use client";
+
 import { ArrowLeft } from "lucide-react";
-import { getTranslations } from "next-intl/server";
+import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
 
 type FaqItem = { question: string; answer: string };
 
-export async function Breadcrumb() {
-	const t = await getTranslations("Common");
+export function Breadcrumb() {
+	const t = useTranslations("Common");
 	return (
 		<nav aria-label={t("breadcrumbLabel")}>
 			<Link
@@ -26,7 +29,7 @@ export function ArticleShell({
 }: {
 	title: string;
 	lead: string;
-	children: React.ReactNode;
+	children: ReactNode;
 }) {
 	return (
 		<main className="flex-1">
@@ -49,7 +52,7 @@ export function ProseSection({
 	children,
 }: {
 	title: string;
-	children: React.ReactNode;
+	children: ReactNode;
 }) {
 	return (
 		<section>

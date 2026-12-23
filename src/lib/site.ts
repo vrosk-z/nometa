@@ -15,8 +15,14 @@ export function baseUrl(): string {
 	).replace(/\/$/, "");
 }
 
-export function localizedUrl(locale: Locale, path: PagePath): string {
-	return `${baseUrl()}/${locale}${path}`;
+export function pageUrl(path: PagePath): string {
+	return path === "" ? baseUrl() : `${baseUrl()}${path}`;
+}
+
+// The locale is negotiated per request, so each clean page has one public URL
+// shared by all locales. Keep the signature for callers that pass a locale.
+export function localizedUrl(_locale: Locale, path: PagePath): string {
+	return pageUrl(path);
 }
 
 export function localizedMetadata(
@@ -25,7 +31,7 @@ export function localizedMetadata(
 	title: string,
 	description: string,
 ): Metadata {
-	const canonical = localizedUrl(locale, path);
+	const canonical = pageUrl(path);
 	const ogImage = `${baseUrl()}/og-image.png`;
 	return {
 		metadataBase: new URL(baseUrl()),

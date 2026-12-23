@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+"use client";
+
+import { useTranslations } from "next-intl";
 import {
 	ArticleShell,
 	FaqJsonLd,
@@ -7,30 +8,10 @@ import {
 	ProseSection,
 } from "@/components/seo-page";
 import { Link } from "@/i18n/navigation";
-import type { Locale } from "@/i18n/routing";
-import { localizedMetadata } from "@/lib/site";
 
-type Props = { params: Promise<{ locale: Locale }> };
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-	const { locale } = await params;
-	const t = await getTranslations({
-		locale,
-		namespace: "Metadata.fileMetadata",
-	});
-	return localizedMetadata(
-		locale,
-		"/what-is-metadata",
-		t("title"),
-		t("description"),
-	);
-}
-
-export default async function WhatIsMetadataPage({ params }: Props) {
-	const { locale } = await params;
-	setRequestLocale(locale);
-	const t = await getTranslations("FileMetadataPage");
-	const tExif = await getTranslations("ExifPage");
+export function WhatIsMetadataContent() {
+	const t = useTranslations("FileMetadataPage");
+	const tExif = useTranslations("ExifPage");
 	const exifFaq = [1, 2, 3, 4].map((number) => ({
 		question: tExif(`faq.q${number}`),
 		answer: tExif(`faq.a${number}`),

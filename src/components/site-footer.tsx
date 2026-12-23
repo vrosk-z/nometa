@@ -1,7 +1,10 @@
-import { getTranslations } from "next-intl/server";
+"use client";
 
-export async function SiteFooter() {
-	const t = await getTranslations("Footer");
+import { useTranslations } from "next-intl";
+import { PortfolioLink } from "@/components/portfolio-link";
+
+export function SiteFooter() {
+	const t = useTranslations("Footer");
 
 	return (
 		<footer className="mt-auto bg-bg text-[13px] text-faint">
@@ -14,14 +17,9 @@ export async function SiteFooter() {
 					<span>{t("tagline")}</span>
 				</p>
 				<div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-					<a
-						href="https://vrosk-z.github.io/"
-						target="_blank"
-						rel="noopener noreferrer"
-						className="text-muted transition-colors hover:text-text"
-					>
+					<PortfolioLink className="text-muted transition-colors hover:text-text">
 						{t("portfolio")}
-					</a>
+					</PortfolioLink>
 					<a
 						href="https://github.com/vrosk-z/nometa"
 						target="_blank"

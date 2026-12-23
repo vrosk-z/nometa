@@ -5,12 +5,11 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 export type SecurityHeader = { key: string; value: string };
 
-// Pages are statically prerendered (generateStaticParams + dynamicParams =
-// false), so per-request CSP nonces are not available without forcing dynamic
-// rendering. 'unsafe-inline' covers the inline theme bootstrap script, Next's
-// inline RSC payload, and inline style attributes; scripts still cannot load
-// from other origins and object/embed/frame injection is blocked. Revisit
-// nonces if the pages ever become dynamic.
+// Pages resolve the locale per request (cookie or Accept-Language), so
+// per-request CSP nonces could be adopted later. 'unsafe-inline' covers the
+// inline theme bootstrap script, Next's inline RSC payload, and inline style
+// attributes; scripts still cannot load from other origins and
+// object/embed/frame injection is blocked.
 const CONTENT_SECURITY_POLICY = [
 	"default-src 'self'",
 	"script-src 'self' 'unsafe-inline'",

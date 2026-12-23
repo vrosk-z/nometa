@@ -122,7 +122,7 @@ Node runtime, not only in the browser.
 - All parsing/stripping client-side in Web Workers. No backend for file
   processing at all; the server only serves static/SSR pages and the opt-in
   REST endpoints (same core).
-- i18n: ru + en, localized routes (`/ru/...`, `/en/...`) for SEO.
+- i18n: ru + en on clean prefix-free URLs with cookie/Accept-Language resolution and hreflang alternates for SEO; legacy `/ru/...` and `/en/...` redirect to clean routes.
 - SEO pages: landing, per-format explainers ("what is EXIF"), FAQ: public,
   indexable, localized.
 - Delivery (decided 2026-07-21, replaces the earlier Vercel plan): self-hosted,

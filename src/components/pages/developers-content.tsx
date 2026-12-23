@@ -1,8 +1,7 @@
-import type { Metadata } from "next";
-import { getTranslations, setRequestLocale } from "next-intl/server";
+"use client";
+
+import { useTranslations } from "next-intl";
 import { ArticleShell } from "@/components/seo-page";
-import type { Locale } from "@/i18n/routing";
-import { localizedMetadata } from "@/lib/site";
 
 const INSPECT_EXAMPLE = `curl -X POST http://localhost:3000/api/v1/inspect \\
   -F "file=@photo.jpg"`;
@@ -32,19 +31,8 @@ const REPORT_EXAMPLE = `{
   "riskSummary": { "high": 1, "medium": 0, "low": 0 }
 }`;
 
-type Props = { params: Promise<{ locale: Locale }> };
-
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-	const { locale } = await params;
-	const t = await getTranslations({ locale, namespace: "Metadata.developers" });
-	return localizedMetadata(locale, "/developers", t("title"), t("description"));
-}
-
-export default async function DevelopersPage({ params }: Props) {
-	const { locale } = await params;
-	setRequestLocale(locale);
-	const t = await getTranslations("DevelopersPage");
-
+export function DevelopersContent() {
+	const t = useTranslations("DevelopersPage");
 	const endpoints = [
 		{
 			path: "/api/v1/inspect",
@@ -57,7 +45,6 @@ export default async function DevelopersPage({ params }: Props) {
 			example: CLEAN_EXAMPLE,
 		},
 	];
-
 	const errors = [
 		["FILE_TOO_LARGE", t("errors.FILE_TOO_LARGE")],
 		["RATE_LIMITED", t("errors.RATE_LIMITED")],
