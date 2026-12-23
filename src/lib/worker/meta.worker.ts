@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 
 import { CoreError, clean, edit, inspect } from "@nometa/core";
-import { zipSync } from "fflate";
 import type { WorkerRequest, WorkerResponse } from "./protocol";
+import { buildZipArchive } from "./zip-archive";
 
 const context: DedicatedWorkerGlobalScope = self as DedicatedWorkerGlobalScope;
 
@@ -68,12 +68,7 @@ context.addEventListener(
 				return;
 			}
 
-			const archive = zipSync(
-				Object.fromEntries(
-					request.files.map((file) => [file.name, file.bytes]),
-				),
-				{ level: 0 },
-			);
+			const archive = buildZipArchive(request.files);
 			context.postMessage(
 				{
 					kind: "zipped",
