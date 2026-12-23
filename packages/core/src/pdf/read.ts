@@ -85,6 +85,85 @@ export function getInfoDict(doc: PDFDocument): PDFDict | undefined {
 	return info instanceof PDFDict ? info : undefined;
 }
 
+function collectReachableRefs(doc: PDFDocument): Set<PDFRef> {
+	const reachable = new Set<PDFRef>();
+	const visited = new Set<PDFObject>();
+	const pending: PDFObject[] = [];
+	const trailer = doc.context.trailerInfo;
+	for (const value of [
+		trailer.Root,
+		trailer.Info,
+		trailer.Encrypt,
+		trailer.ID,
+	]) {
+		if (value) {
+			pending.push(value);
+		}
+	}
+
+	let head = 0;
+	while (head < pending.length) {
+		const next = pending[head];
+		head += 1;
+		if (!next) {
+			continue;
+		}
+		if (next instanceof PDFRef) {
+			if (reachable.has(next)) {
+				continue;
+			}
+			reachable.add(next);
+			const resolved = doc.context.lookup(next);
+			if (resolved) {
+				pending.push(resolved);
+			}
+			continue;
+		}
+		if (visited.has(next)) {
+			continue;
+		}
+		visited.add(next);
+		if (next instanceof PDFArray) {
+			for (const item of next.asArray()) {
+				pending.push(item);
+			}
+		} else if (next instanceof PDFDict) {
+			for (const [, value] of next.entries()) {
+				pending.push(value);
+			}
+		} else if (next instanceof PDFStream) {
+			for (const [, value] of next.dict.entries()) {
+				pending.push(value);
+			}
+		}
+	}
+	return reachable;
+}
+
+/** Indirect objects not reachable from the trailer's Root/Info/trailer refs. */
+export function findUnreachableObjects(doc: PDFDocument): PDFRef[] {
+	const reachable = collectReachableRefs(doc);
+	const unreachable: PDFRef[] = [];
+	for (const [ref] of doc.context.enumerateIndirectObjects()) {
+		if (!reachable.has(ref)) {
+			unreachable.push(ref);
+		}
+	}
+	return unreachable;
+}
+
+/**
+ * Garbage-collect the PDF context before save. Deleting a metadata key alone
+ * leaves its now-orphaned indirect value serialized, and unreferenced stream or
+ * dictionary objects keep sensitive bytes in the output; removing them keeps
+ * only the object graph reachable from the trailer.
+ */
+export function pruneUnreachableObjects(doc: PDFDocument): void {
+	for (const ref of findUnreachableObjects(doc)) {
+		doc.context.delete(ref);
+	}
+}
+
 interface InfoField {
 	id: string;
 	key: string;
@@ -535,6 +614,244 @@ export function scanFeatures(doc: PDFDocument): {
 	return { signatures, images };
 }
 
+interface EmbeddedFieldSpec {
+	pdfKey: string;
+	idPart: string;
+	key: string;
+	label: string;
+	risk: Risk;
+}
+
+const ANNOTATION_METADATA_FIELDS: readonly EmbeddedFieldSpec[] = [
+	{
+		pdfKey: "T",
+		idPart: "author",
+		key: "annotation.author",
+		label: "Annotation author",
+		risk: { severity: "medium", code: "COMMENT_AUTHOR" },
+	},
+	{
+		pdfKey: "Contents",
+		idPart: "contents",
+		key: "annotation.contents",
+		label: "Annotation contents",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		pdfKey: "RC",
+		idPart: "richContents",
+		key: "annotation.richContents",
+		label: "Annotation rich text",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		pdfKey: "Subj",
+		idPart: "subject",
+		key: "annotation.subject",
+		label: "Annotation subject",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		pdfKey: "M",
+		idPart: "modified",
+		key: "annotation.modified",
+		label: "Annotation modification date",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		pdfKey: "CreationDate",
+		idPart: "creation",
+		key: "annotation.creation",
+		label: "Annotation creation date",
+		risk: { severity: "low", code: "TIMESTAMP" },
+	},
+	{
+		pdfKey: "NM",
+		idPart: "name",
+		key: "annotation.name",
+		label: "Annotation name",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+];
+
+const FORM_FIELD_METADATA_FIELDS: readonly EmbeddedFieldSpec[] = [
+	{
+		pdfKey: "TU",
+		idPart: "tooltip",
+		key: "formField.tooltip",
+		label: "Form field tooltip",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+	{
+		pdfKey: "TM",
+		idPart: "name",
+		key: "formField.name",
+		label: "Form field mapping name",
+		risk: { severity: "low", code: "DESCRIPTIVE_METADATA" },
+	},
+];
+
+/**
+ * Widget annotations are also AcroForm field dictionaries. Their `/T` is the
+ * field name (form structure, kept), but the remaining annotation metadata keys
+ * above are comment/author metadata and must still be reported and scrubbed.
+ */
+const WIDGET_ANNOTATION_METADATA_FIELDS: readonly EmbeddedFieldSpec[] =
+	ANNOTATION_METADATA_FIELDS.filter((spec) => spec.pdfKey !== "T");
+
+export interface PdfEmbeddedMetadataField {
+	entry: Entry;
+	dict: PDFDict;
+	key: PDFName;
+}
+
+function resolvePdfObject(
+	doc: PDFDocument,
+	value: PDFObject | undefined,
+): PDFObject | undefined {
+	return value instanceof PDFRef ? doc.context.lookup(value) : value;
+}
+
+function collectAnnotationDicts(
+	doc: PDFDocument,
+	formFields: ReadonlySet<PDFDict>,
+): PDFDict[] {
+	const seen = new Set<PDFDict>();
+	const annotations: PDFDict[] = [];
+	const add = (value: PDFObject | undefined): void => {
+		const resolved = resolvePdfObject(doc, value);
+		if (
+			resolved instanceof PDFDict &&
+			!formFields.has(resolved) &&
+			!seen.has(resolved)
+		) {
+			seen.add(resolved);
+			annotations.push(resolved);
+		}
+	};
+	for (const page of doc.getPages()) {
+		const annots = resolvePdfObject(doc, page.node.get(PDFName.of("Annots")));
+		if (annots instanceof PDFArray) {
+			for (const item of annots.asArray()) {
+				add(item);
+			}
+		}
+	}
+	for (const [, object] of doc.context.enumerateIndirectObjects()) {
+		if (object instanceof PDFDict) {
+			const type = object.get(PDFName.of("Type"));
+			if (type instanceof PDFName && type.decodeText() === "Annot") {
+				add(object);
+			}
+		}
+	}
+	return annotations;
+}
+
+function collectFormFieldDicts(doc: PDFDocument): PDFDict[] {
+	const seen = new Set<PDFDict>();
+	const fields: PDFDict[] = [];
+	const visit = (value: PDFObject | undefined): void => {
+		const resolved = resolvePdfObject(doc, value);
+		if (!(resolved instanceof PDFDict) || seen.has(resolved)) {
+			return;
+		}
+		seen.add(resolved);
+		fields.push(resolved);
+		const kids = resolvePdfObject(doc, resolved.get(PDFName.of("Kids")));
+		if (kids instanceof PDFArray) {
+			for (const kid of kids.asArray()) {
+				visit(kid);
+			}
+		}
+	};
+	const acroForm = resolvePdfObject(
+		doc,
+		doc.catalog.get(PDFName.of("AcroForm")),
+	);
+	if (acroForm instanceof PDFDict) {
+		const formFields = resolvePdfObject(
+			doc,
+			acroForm.get(PDFName.of("Fields")),
+		);
+		if (formFields instanceof PDFArray) {
+			for (const field of formFields.asArray()) {
+				visit(field);
+			}
+		}
+	}
+	return fields;
+}
+
+function collectEmbeddedMetadata(
+	doc: PDFDocument,
+	dicts: readonly PDFDict[],
+	idPrefix: string,
+	specs: readonly EmbeddedFieldSpec[],
+): PdfEmbeddedMetadataField[] {
+	const fields: PdfEmbeddedMetadataField[] = [];
+	for (const [index, dict] of dicts.entries()) {
+		const ordinal = index + 1;
+		const rawByKey = new Map<string, { key: PDFName; value: PDFObject }>();
+		for (const [key, raw] of dict.entries()) {
+			rawByKey.set(infoKeyText(key), {
+				key,
+				value: resolvePdfObject(doc, raw) ?? raw,
+			});
+		}
+		for (const spec of specs) {
+			const found = rawByKey.get(spec.pdfKey);
+			if (!found) {
+				continue;
+			}
+			fields.push({
+				entry: {
+					id: `${idPrefix}.${ordinal}.${spec.idPart}`,
+					category: "privacy",
+					key: spec.key,
+					label: spec.label,
+					value: formatInfoValue(found.value),
+					risk: spec.risk,
+				},
+				dict,
+				key: found.key,
+			});
+		}
+	}
+	return fields;
+}
+
+/**
+ * Annotation and form-field metadata (author, comment, subject, dates, names,
+ * tooltips) that travels outside the Info dictionary and XMP. Strip removes
+ * only these keys, preserving annotation geometry and form functionality.
+ */
+export function collectAnnotationFormMetadata(
+	doc: PDFDocument,
+): PdfEmbeddedMetadataField[] {
+	const formFields = collectFormFieldDicts(doc);
+	return [
+		...collectEmbeddedMetadata(
+			doc,
+			collectAnnotationDicts(doc, new Set(formFields)),
+			"annotation",
+			ANNOTATION_METADATA_FIELDS,
+		),
+		...collectEmbeddedMetadata(
+			doc,
+			formFields,
+			"formField",
+			FORM_FIELD_METADATA_FIELDS,
+		),
+		...collectEmbeddedMetadata(
+			doc,
+			formFields,
+			"widgetAnnotation",
+			WIDGET_ANNOTATION_METADATA_FIELDS,
+		),
+	];
+}
+
 /** Produce all report entries for a loaded PDF: Info dict, XMP, signatures. */
 export function readPdfEntries(doc: PDFDocument): Entry[] {
 	const entries: Entry[] = [];
@@ -617,6 +934,10 @@ export function readPdfEntries(doc: PDFDocument): Entry[] {
 		}
 	}
 
+	for (const item of collectAnnotationFormMetadata(doc)) {
+		entries.push(item.entry);
+	}
+
 	const { signatures } = scanFeatures(doc);
 	if (signatures > 0) {
 		entries.push({
@@ -657,12 +978,18 @@ function buildAllTags(doc: PDFDocument): RawTag[] {
 }
 
 /** Load and read entries in one step. */
-export async function inspectPdf(
-	bytes: Uint8Array,
-): Promise<{ entries: Entry[]; allTags: RawTag[] }> {
+export async function inspectPdf(bytes: Uint8Array): Promise<{
+	entries: Entry[];
+	allTags: RawTag[];
+	unreachableObjects: number;
+}> {
 	const doc = await loadPdf(bytes);
 	try {
-		return { entries: readPdfEntries(doc), allTags: buildAllTags(doc) };
+		return {
+			entries: readPdfEntries(doc),
+			allTags: buildAllTags(doc),
+			unreachableObjects: findUnreachableObjects(doc).length,
+		};
 	} catch (err) {
 		if (err instanceof CoreError) {
 			throw err;
@@ -670,6 +997,21 @@ export async function inspectPdf(
 		throw new CoreError(
 			"INVALID_STRUCTURE",
 			`PDF metadata could not be read: ${(err as Error).message}`,
+		);
+	}
+}
+
+/** Save a PDF with a typed error if serialization fails. */
+export async function savePdf(doc: PDFDocument): Promise<Uint8Array> {
+	try {
+		return await doc.save({ useObjectStreams: true });
+	} catch (err) {
+		if (err instanceof CoreError) {
+			throw err;
+		}
+		throw new CoreError(
+			"INVALID_STRUCTURE",
+			`PDF could not be saved: ${(err as Error).message}`,
 		);
 	}
 }

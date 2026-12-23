@@ -2,26 +2,104 @@ import type { PDFDocument } from "pdf-lib";
 import { CoreError } from "../errors";
 import type { EditableKey, FieldEdit } from "../format";
 import type { ResolvedCleanOptions, RetainedEntry } from "../report";
-import { inspectPdf, loadPdf } from "./read";
+import { inspectPdf, loadPdf, pruneUnreachableObjects, savePdf } from "./read";
 import { type StripResult, stripPdf } from "./strip";
+
+function isLeapYear(year: number): boolean {
+	return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+function daysInMonth(year: number, month: number): number {
+	if (month === 2) {
+		return isLeapYear(year) ? 29 : 28;
+	}
+	if (month === 4 || month === 6 || month === 9 || month === 11) {
+		return 30;
+	}
+	return 31;
+}
+
+function invalidDate(key: EditableKey, value: string): CoreError {
+	return new CoreError(
+		"INVALID_EDIT_VALUE",
+		`Value for "${key}" is not a valid date: ${value}`,
+	);
+}
+
+function assertCalendarParts(
+	key: EditableKey,
+	value: string,
+	year: number,
+	month: number,
+	day: number,
+	hour: number,
+	minute: number,
+	second: number,
+): void {
+	if (
+		year < 0 ||
+		month < 1 ||
+		month > 12 ||
+		day < 1 ||
+		day > daysInMonth(year, month) ||
+		hour < 0 ||
+		hour > 23 ||
+		minute < 0 ||
+		minute > 59 ||
+		second < 0 ||
+		second > 59
+	) {
+		throw invalidDate(key, value);
+	}
+}
 
 /**
  * Parse an edit date value into a Date. Accepts ISO 8601 directly and the EXIF
- * "YYYY:MM:DD HH:MM:SS" form (interpreted as UTC). Throws INVALID_EDIT_VALUE
- * naming the offending key when unparseable.
+ * "YYYY:MM:DD HH:MM:SS" form (interpreted as UTC). Calendar components are
+ * validated before Date construction so invalid dates like February 30 do not
+ * silently roll into the next month. Throws INVALID_EDIT_VALUE naming the
+ * offending key when unparseable or out of range.
  */
 function parseEditDate(key: EditableKey, value: string): Date {
-	let candidate = value;
-	const exif = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(value);
+	const exif = /^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value);
 	if (exif) {
-		candidate = `${exif[1]}-${exif[2]}-${exif[3]}T${exif[4]}Z`;
+		const year = Number(exif[1]);
+		const month = Number(exif[2]);
+		const day = Number(exif[3]);
+		const hour = Number(exif[4]);
+		const minute = Number(exif[5]);
+		const second = Number(exif[6]);
+		assertCalendarParts(key, value, year, month, day, hour, minute, second);
+		const date = new Date(0);
+		date.setUTCFullYear(year, month - 1, day);
+		date.setUTCHours(hour, minute, second, 0);
+		return date;
 	}
-	const date = new Date(candidate);
-	if (Number.isNaN(date.getTime())) {
-		throw new CoreError(
-			"INVALID_EDIT_VALUE",
-			`Value for "${key}" is not a valid date: ${value}`,
+
+	const iso =
+		/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?(?:Z|([+-])(\d{2}):(\d{2}))?$/.exec(
+			value,
 		);
+	if (!iso) {
+		throw invalidDate(key, value);
+	}
+	const year = Number(iso[1]);
+	const month = Number(iso[2]);
+	const day = Number(iso[3]);
+	const hour = iso[4] !== undefined ? Number(iso[4]) : 0;
+	const minute = iso[5] !== undefined ? Number(iso[5]) : 0;
+	const second = iso[6] !== undefined ? Number(iso[6]) : 0;
+	assertCalendarParts(key, value, year, month, day, hour, minute, second);
+	if (iso[8] !== undefined) {
+		const offsetHour = Number(iso[9]);
+		const offsetMinute = Number(iso[10]);
+		if (offsetHour > 23 || offsetMinute > 59) {
+			throw invalidDate(key, value);
+		}
+	}
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) {
+		throw invalidDate(key, value);
 	}
 	return date;
 }
@@ -106,7 +184,8 @@ export async function writePdf(
 	for (const { spec, value } of applies) {
 		spec.apply(doc, value);
 	}
-	const out = await doc.save({ useObjectStreams: true });
+	pruneUnreachableObjects(doc);
+	const out = await savePdf(doc);
 
 	// Derive user-edit retained entries from the actual output so their values
 	// match a re-inspection exactly.

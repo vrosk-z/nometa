@@ -1,18 +1,46 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import {
+	decodePDFRawStream,
+	PDFArray,
 	PDFDict,
 	PDFDocument,
 	PDFHexString,
 	PDFName,
 	PDFNumber,
+	type PDFObject,
+	PDFRawStream,
 	PDFString,
 } from "pdf-lib";
 import { describe, expect, it } from "vitest";
+import { CoreError } from "../src/errors.js";
 import { clean, edit, inspect } from "../src/index.js";
 import { pdfModule } from "../src/pdf/index.js";
 import {
 	CleanOptionsSchema,
 	type ResolvedCleanOptions,
 } from "../src/report.js";
+
+function findBinary(name: string, candidates: string[]): string | undefined {
+	for (const candidate of candidates) {
+		if (existsSync(candidate)) {
+			return candidate;
+		}
+	}
+	for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+		if (!dir) continue;
+		const full = join(dir, name);
+		if (existsSync(full)) {
+			return full;
+		}
+	}
+	return undefined;
+}
+
+const PDFINFO = findBinary("pdfinfo", ["/usr/bin/pdfinfo"]);
+const GHOSTSCRIPT = findBinary("gs", ["/usr/bin/gs"]);
 
 const SENTINELS = {
 	title: "SENTINEL_PDF_TITLE",
@@ -33,6 +61,22 @@ const SENTINELS = {
 	attachedAuthor: "SENTINEL_ATTACHED_XMP_AUTHOR",
 	attachedTitle: "SENTINEL_ATTACHED_XMP_TITLE",
 	xmlData: "SENTINEL_XFA_DATA_XML",
+	indirectAuthor: "SENTINEL_INDIRECT_AUTHOR",
+	orphanStream: "SENTINEL_ORPHAN_STREAM",
+	annotAuthor: "SENTINEL_ANNOT_AUTHOR",
+	annotContents: "SENTINEL_ANNOT_CONTENTS",
+	annotSubject: "SENTINEL_ANNOT_SUBJECT",
+	annotDate: "SENTINEL_ANNOT_DATE",
+	annotName: "SENTINEL_ANNOT_NAME",
+	fieldName: "SENTINEL_FIELD_NAME_KEEP",
+	fieldTooltip: "SENTINEL_FIELD_TOOLTIP",
+	fieldMapping: "SENTINEL_FIELD_MAPPING",
+	widgetContents: "SENTINEL_WIDGET_CONTENTS",
+	widgetRichContents: "SENTINEL_WIDGET_RICH_CONTENTS",
+	widgetSubject: "SENTINEL_WIDGET_SUBJECT",
+	widgetDate: "SENTINEL_WIDGET_DATE",
+	widgetCreated: "SENTINEL_WIDGET_CREATED",
+	widgetName: "SENTINEL_WIDGET_NAME",
 };
 
 const encoder = new TextEncoder();
@@ -257,6 +301,80 @@ async function buildMalformedDatePdf(): Promise<Uint8Array> {
 	return doc.save({ useObjectStreams: false });
 }
 
+async function buildIndirectAndOrphanPdf(): Promise<Uint8Array> {
+	const doc = await PDFDocument.create();
+	clearDefaultInfo(doc);
+	doc.addPage();
+	const info = infoDict(doc);
+	info.set(
+		PDFName.of("Author"),
+		doc.context.register(PDFString.of(SENTINELS.indirectAuthor)),
+	);
+	doc.context.register(
+		doc.context.stream(
+			encoder.encode(`orphan stream payload ${SENTINELS.orphanStream}`),
+			{},
+		),
+	);
+	return doc.save({ useObjectStreams: false });
+}
+
+async function buildAnnotationFormPdf(): Promise<Uint8Array> {
+	const doc = await PDFDocument.create();
+	clearDefaultInfo(doc);
+	const page = doc.addPage();
+	const annotRef = doc.context.register(
+		doc.context.obj({
+			Type: PDFName.of("Annot"),
+			Subtype: PDFName.of("Text"),
+			Rect: [72, 600, 96, 624],
+			T: PDFHexString.fromText(SENTINELS.annotAuthor),
+			Contents: PDFHexString.fromText(SENTINELS.annotContents),
+			Subj: PDFHexString.fromText(SENTINELS.annotSubject),
+			M: PDFString.of(SENTINELS.annotDate),
+			NM: PDFHexString.fromText(SENTINELS.annotName),
+		}),
+	);
+	page.node.set(PDFName.of("Annots"), doc.context.obj([annotRef]));
+	const fieldRef = doc.context.register(
+		doc.context.obj({
+			Type: PDFName.of("Annot"),
+			Subtype: PDFName.of("Widget"),
+			FT: PDFName.of("Tx"),
+			T: PDFHexString.fromText(SENTINELS.fieldName),
+			TU: PDFHexString.fromText(SENTINELS.fieldTooltip),
+			TM: PDFHexString.fromText(SENTINELS.fieldMapping),
+			Contents: PDFHexString.fromText(SENTINELS.widgetContents),
+			RC: PDFHexString.fromText(SENTINELS.widgetRichContents),
+			Subj: PDFHexString.fromText(SENTINELS.widgetSubject),
+			M: PDFString.of(SENTINELS.widgetDate),
+			CreationDate: PDFString.of(SENTINELS.widgetCreated),
+			NM: PDFHexString.fromText(SENTINELS.widgetName),
+			Rect: [72, 500, 200, 520],
+			P: page.ref,
+		}),
+	);
+	page.node.set(PDFName.of("Annots"), doc.context.obj([annotRef, fieldRef]));
+	doc.catalog.set(
+		PDFName.of("AcroForm"),
+		doc.context.obj({ Fields: [fieldRef] }),
+	);
+	return doc.save({ useObjectStreams: false });
+}
+
+async function buildCorruptXmpStreamPdf(): Promise<Uint8Array> {
+	const doc = await PDFDocument.create();
+	clearDefaultInfo(doc);
+	doc.addPage();
+	const stream = doc.context.stream(encoder.encode("not-flate-data"), {
+		Type: PDFName.of("Metadata"),
+		Subtype: PDFName.of("XML"),
+		Filter: PDFName.of("FlateDecode"),
+	});
+	doc.catalog.set(PDFName.of("Metadata"), doc.context.register(stream));
+	return doc.save({ useObjectStreams: false });
+}
+
 function bufferContains(haystack: Uint8Array, needle: string): boolean {
 	if (needle.length === 0) return true;
 	outer: for (let i = 0; i + needle.length <= haystack.length; i += 1) {
@@ -280,6 +398,63 @@ function pdfContainsSentinel(bytes: Uint8Array, text: string): boolean {
 	if (bufferContains(bytes, text)) return true;
 	const raw = new TextDecoder("latin1").decode(bytes).toUpperCase();
 	return raw.includes(utf16BeHex(text));
+}
+
+async function pdfGraphContains(
+	bytes: Uint8Array,
+	text: string,
+): Promise<boolean> {
+	if (pdfContainsSentinel(bytes, text)) {
+		return true;
+	}
+	const doc = await PDFDocument.load(bytes, {
+		updateMetadata: false,
+		ignoreEncryption: true,
+	});
+	const pending: PDFObject[] = [];
+	for (const [, object] of doc.context.enumerateIndirectObjects()) {
+		pending.push(object);
+	}
+	const seen = new Set<PDFObject>();
+	while (pending.length > 0) {
+		const object = pending.pop();
+		if (!object || seen.has(object)) {
+			continue;
+		}
+		seen.add(object);
+		if (object instanceof PDFString || object instanceof PDFHexString) {
+			if (object.decodeText().includes(text)) {
+				return true;
+			}
+		} else if (object instanceof PDFName) {
+			if (object.decodeText().includes(text)) {
+				return true;
+			}
+		} else if (object instanceof PDFArray) {
+			for (const item of object.asArray()) {
+				pending.push(item);
+			}
+		} else if (object instanceof PDFDict) {
+			for (const [, value] of object.entries()) {
+				pending.push(value);
+			}
+		} else if (object instanceof PDFRawStream) {
+			for (const [, value] of object.dict.entries()) {
+				pending.push(value);
+			}
+			try {
+				const decoded = decodePDFRawStream(object).decode();
+				if (new TextDecoder("latin1").decode(decoded).includes(text)) {
+					return true;
+				}
+			} catch {
+				// Some test streams may use filters this helper cannot decode.
+			}
+		} else if (object.toString().includes(text)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 describe("pdf custom Info keys", () => {
@@ -689,5 +864,293 @@ describe("pdf unkeyed XMP streams and malformed values", () => {
 		expect(editedReport.entries.find((e) => e.key === "title")?.value).toBe(
 			"EDITED_AFTER_BAD_DATE",
 		);
+	});
+});
+
+describe("pdf object garbage collection", () => {
+	it("removes orphaned indirect Info values and unreferenced streams via clean/edit", async () => {
+		const input = await buildIndirectAndOrphanPdf();
+		expect(pdfContainsSentinel(input, SENTINELS.indirectAuthor)).toBe(true);
+		expect(bufferContains(input, SENTINELS.orphanStream)).toBe(true);
+
+		const report = await inspect(input);
+		expect(report.entries.find((e) => e.key === "author.name")?.value).toBe(
+			SENTINELS.indirectAuthor,
+		);
+
+		const cleaned = await clean(input);
+		expect(cleaned.receipt.verified).toBe(true);
+		expect(
+			await pdfGraphContains(cleaned.bytes, SENTINELS.indirectAuthor),
+		).toBe(false);
+		expect(await pdfGraphContains(cleaned.bytes, SENTINELS.orphanStream)).toBe(
+			false,
+		);
+		expect((await pdfModule.verify(cleaned.bytes)).verified).toBe(true);
+
+		const edited = await edit(input, [
+			{ key: "title", value: "EDITED_AFTER_GC" },
+		]);
+		expect(edited.receipt.verified).toBe(true);
+		expect(await pdfGraphContains(edited.bytes, SENTINELS.indirectAuthor)).toBe(
+			false,
+		);
+		expect(await pdfGraphContains(edited.bytes, SENTINELS.orphanStream)).toBe(
+			false,
+		);
+		const editedVerify = await pdfModule.verify(edited.bytes);
+		expect(editedVerify.leftovers.map((e) => e.key).sort()).toEqual(["title"]);
+		expect(editedVerify.leftovers.some((e) => e.key === "orphan")).toBe(false);
+	});
+});
+
+describe("pdf annotation and form metadata", () => {
+	it("reports, scrubs, and verifies annotation and form field metadata", async () => {
+		const input = await buildAnnotationFormPdf();
+		expect(pdfContainsSentinel(input, SENTINELS.annotAuthor)).toBe(true);
+
+		const report = await inspect(input);
+		const byId = new Map(report.entries.map((e) => [e.id, e]));
+		expect(byId.get("annotation.1.author")?.value).toBe(SENTINELS.annotAuthor);
+		expect(byId.get("annotation.1.contents")?.value).toBe(
+			SENTINELS.annotContents,
+		);
+		expect(byId.get("annotation.1.subject")?.value).toBe(
+			SENTINELS.annotSubject,
+		);
+		expect(byId.get("annotation.1.modified")?.value).toBe(SENTINELS.annotDate);
+		expect(byId.get("annotation.1.name")?.value).toBe(SENTINELS.annotName);
+		expect(byId.get("formField.1.tooltip")?.value).toBe(SENTINELS.fieldTooltip);
+		expect(byId.get("formField.1.name")?.value).toBe(SENTINELS.fieldMapping);
+		expect(byId.get("widgetAnnotation.1.contents")?.value).toBe(
+			SENTINELS.widgetContents,
+		);
+		expect(byId.get("widgetAnnotation.1.richContents")?.value).toBe(
+			SENTINELS.widgetRichContents,
+		);
+		expect(byId.get("widgetAnnotation.1.subject")?.value).toBe(
+			SENTINELS.widgetSubject,
+		);
+		expect(byId.get("widgetAnnotation.1.modified")?.value).toBe(
+			SENTINELS.widgetDate,
+		);
+		expect(byId.get("widgetAnnotation.1.creation")?.value).toBe(
+			SENTINELS.widgetCreated,
+		);
+		expect(byId.get("widgetAnnotation.1.name")?.value).toBe(
+			SENTINELS.widgetName,
+		);
+		const ids = report.entries.map((e) => e.id);
+		expect(new Set(ids).size).toBe(ids.length);
+		for (const id of [
+			"annotation.1.author",
+			"annotation.1.contents",
+			"annotation.1.subject",
+			"annotation.1.modified",
+			"annotation.1.name",
+			"widgetAnnotation.1.contents",
+			"widgetAnnotation.1.richContents",
+			"widgetAnnotation.1.subject",
+			"widgetAnnotation.1.modified",
+			"widgetAnnotation.1.creation",
+			"widgetAnnotation.1.name",
+			"formField.1.tooltip",
+			"formField.1.name",
+		]) {
+			expect(byId.get(id)?.category).toBe("privacy");
+			expect(byId.get(id)?.risk).toBeDefined();
+		}
+
+		const dirtyVerify = await pdfModule.verify(input);
+		expect(dirtyVerify.verified).toBe(false);
+		expect(
+			dirtyVerify.leftovers.some((e) => e.key === "annotation.author"),
+		).toBe(true);
+		expect(
+			dirtyVerify.leftovers.some((e) => e.key === "formField.tooltip"),
+		).toBe(true);
+
+		const { bytes, receipt } = await clean(input);
+		expect(receipt.verified).toBe(true);
+		expect(receipt.removed.some((e) => e.key === "annotation.author")).toBe(
+			true,
+		);
+		expect(receipt.removed.some((e) => e.key === "formField.tooltip")).toBe(
+			true,
+		);
+		for (const sentinel of [
+			SENTINELS.annotAuthor,
+			SENTINELS.annotContents,
+			SENTINELS.annotSubject,
+			SENTINELS.annotDate,
+			SENTINELS.annotName,
+			SENTINELS.fieldTooltip,
+			SENTINELS.fieldMapping,
+			SENTINELS.widgetContents,
+			SENTINELS.widgetRichContents,
+			SENTINELS.widgetSubject,
+			SENTINELS.widgetDate,
+			SENTINELS.widgetCreated,
+			SENTINELS.widgetName,
+		]) {
+			expect(
+				await pdfGraphContains(bytes, sentinel),
+				`sentinel ${sentinel} survived`,
+			).toBe(false);
+		}
+		expect(await pdfGraphContains(bytes, SENTINELS.fieldName)).toBe(true);
+
+		const reloaded = await PDFDocument.load(bytes, {
+			updateMetadata: false,
+			ignoreEncryption: true,
+		});
+		const annots = reloaded
+			.getPage(0)
+			.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+		expect(annots?.size()).toBe(2);
+		const annot = annots?.lookupMaybe(0, PDFDict);
+		expect(annot?.get(PDFName.of("Subtype"))?.toString()).toBe("/Text");
+		expect(annot?.get(PDFName.of("Rect"))?.toString()).toContain("72");
+		for (const key of ["T", "Contents", "Subj", "M", "NM"]) {
+			expect(annot?.has(PDFName.of(key))).toBe(false);
+		}
+		expect(
+			annots?.lookupMaybe(1, PDFDict)?.get(PDFName.of("Subtype"))?.toString(),
+		).toBe("/Widget");
+		const acroForm = reloaded.catalog.lookupMaybe(
+			PDFName.of("AcroForm"),
+			PDFDict,
+		);
+		const fields = acroForm?.lookupMaybe(PDFName.of("Fields"), PDFArray);
+		expect(fields?.size()).toBe(1);
+		const field = fields?.lookupMaybe(0, PDFDict);
+		expect(field?.has(PDFName.of("T"))).toBe(true);
+		expect(field?.has(PDFName.of("TU"))).toBe(false);
+		expect(field?.has(PDFName.of("TM"))).toBe(false);
+		for (const key of ["Contents", "RC", "Subj", "M", "CreationDate", "NM"]) {
+			expect(field?.has(PDFName.of(key))).toBe(false);
+		}
+		expect(field?.get(PDFName.of("FT"))?.toString()).toBe("/Tx");
+		expect((await pdfModule.verify(bytes)).verified).toBe(true);
+	});
+
+	it("edit inherits annotation and form field scrubbing", async () => {
+		const input = await buildAnnotationFormPdf();
+		const { bytes, receipt } = await edit(input, [
+			{ key: "title", value: "EDITED_ANNOT_PDF" },
+		]);
+		expect(receipt.verified).toBe(true);
+		for (const sentinel of [
+			SENTINELS.annotAuthor,
+			SENTINELS.annotContents,
+			SENTINELS.fieldTooltip,
+			SENTINELS.fieldMapping,
+			SENTINELS.widgetContents,
+			SENTINELS.widgetRichContents,
+			SENTINELS.widgetSubject,
+			SENTINELS.widgetDate,
+			SENTINELS.widgetCreated,
+			SENTINELS.widgetName,
+		]) {
+			expect(await pdfGraphContains(bytes, sentinel)).toBe(false);
+		}
+		const reloaded = await PDFDocument.load(bytes, {
+			updateMetadata: false,
+			ignoreEncryption: true,
+		});
+		const annots = reloaded
+			.getPage(0)
+			.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+		expect(annots?.size()).toBe(2);
+		const acroForm = reloaded.catalog.lookupMaybe(
+			PDFName.of("AcroForm"),
+			PDFDict,
+		);
+		const fields = acroForm?.lookupMaybe(PDFName.of("Fields"), PDFArray);
+		expect(fields?.size()).toBe(1);
+	});
+
+	it.skipIf(!PDFINFO && !GHOSTSCRIPT)(
+		"cleaned annotation and form PDF opens in pdfinfo and Ghostscript",
+		async () => {
+			const { bytes, receipt } = await clean(await buildAnnotationFormPdf());
+			expect(receipt.verified).toBe(true);
+			const dir = mkdtempSync(join(tmpdir(), "nometa-pdf-"));
+			try {
+				const path = join(dir, "cleaned.pdf");
+				writeFileSync(path, bytes);
+				if (PDFINFO) {
+					const info = execFileSync(PDFINFO, [path], { encoding: "utf8" });
+					expect(info).toContain("Pages:");
+				}
+				if (GHOSTSCRIPT) {
+					execFileSync(
+						GHOSTSCRIPT,
+						["-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=nullpage", path],
+						{ encoding: "utf8" },
+					);
+				}
+			} finally {
+				rmSync(dir, { recursive: true, force: true });
+			}
+		},
+	);
+});
+
+describe("pdf error wrapping and date validation", () => {
+	it("wraps raw decode failures as CoreError INVALID_STRUCTURE across inspect/clean/edit", async () => {
+		const input = await buildCorruptXmpStreamPdf();
+		const operations: Array<() => Promise<unknown>> = [
+			() => inspect(input),
+			() => clean(input),
+			() => edit(input, [{ key: "title", value: "EDITED_CORRUPT" }]),
+		];
+		for (const operation of operations) {
+			try {
+				await operation();
+				expect.unreachable("expected INVALID_STRUCTURE CoreError");
+			} catch (err) {
+				expect(err).toBeInstanceOf(CoreError);
+				expect((err as CoreError).code).toBe("INVALID_STRUCTURE");
+			}
+		}
+	});
+
+	it("rejects impossible calendar dates and accepts valid leap days", async () => {
+		const input = await buildCombinedPdf();
+		const bad: Array<{
+			key: "timestamp.original" | "timestamp.modified";
+			value: string;
+		}> = [
+			{ key: "timestamp.original", value: "2020-13-01T00:00:00Z" },
+			{ key: "timestamp.original", value: "2020-02-30T00:00:00Z" },
+			{ key: "timestamp.original", value: "2021-02-29T00:00:00Z" },
+			{ key: "timestamp.original", value: "2020:02:30 00:00:00" },
+			{ key: "timestamp.modified", value: "2020-01-01T25:00:00Z" },
+			{ key: "timestamp.modified", value: "2020:01:01 24:00:00" },
+		];
+		for (const field of bad) {
+			try {
+				await edit(input, [field]);
+				expect.unreachable(`expected invalid date error for ${field.value}`);
+			} catch (err) {
+				expect(err).toBeInstanceOf(CoreError);
+				expect((err as CoreError).code).toBe("INVALID_EDIT_VALUE");
+				expect((err as Error).message).toContain(field.key);
+			}
+		}
+
+		const valid = await edit(input, [
+			{ key: "timestamp.original", value: "2020-02-29T12:34:56Z" },
+			{ key: "timestamp.modified", value: "2024:02:29 01:02:03" },
+		]);
+		expect(valid.receipt.verified).toBe(true);
+		const report = await inspect(valid.bytes);
+		expect(
+			report.entries.find((e) => e.key === "timestamp.creation")?.value,
+		).toBe("2020-02-29T12:34:56.000Z");
+		expect(
+			report.entries.find((e) => e.key === "timestamp.modification")?.value,
+		).toBe("2024-02-29T01:02:03.000Z");
 	});
 });

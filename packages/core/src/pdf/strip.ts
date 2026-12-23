@@ -2,10 +2,13 @@ import { type PDFArray, PDFRef } from "pdf-lib";
 import { CoreError } from "../errors";
 import type { Entry, ResolvedCleanOptions, RetainedEntry } from "../report";
 import {
+	collectAnnotationFormMetadata,
 	collectMetadataRefs,
 	getInfoDict,
 	loadPdf,
+	pruneUnreachableObjects,
 	readPdfEntries,
+	savePdf,
 	scanFeatures,
 	TIMESTAMP_INFO_NAMES,
 } from "./read";
@@ -20,7 +23,7 @@ export interface StripResult {
 /**
  * Strip PDF metadata without re-rendering: pdf-lib rewrites the object graph on
  * save, but page content and layout are preserved byte-for-byte in their own
- * streams. Two surfaces are cleared:
+ * streams. Surfaces cleared:
  *
  *  1. Info dictionary: every key is DELETED, not blanked (setting empty strings
  *     leaves `/Title ()` behind, which exiftool still reports; deletion is the
@@ -30,6 +33,10 @@ export interface StripResult {
  *     in the object graph is unlinked, and each referenced stream object is
  *     deleted from the context; a plain dictionary delete alone leaves the XMP
  *     bytes in the serialized output.
+ *  3. Annotations and form fields: author, comment, subject, date, name, and
+ *     tooltip fields are removed while geometry and form structure stay.
+ *  4. Unreachable indirect objects are garbage-collected before save, so
+ *     orphaned Info values and streams cannot survive as raw bytes.
  *
  * pdf-lib does not re-inject its own Producer on save (only on load with
  * updateMetadata), so no Producer sentinel is written.
@@ -43,12 +50,14 @@ export async function stripPdf(
 	let signatures: number;
 	let images: number;
 	let metadataRefs: ReturnType<typeof collectMetadataRefs>;
+	let annotationFormFields: ReturnType<typeof collectAnnotationFormMetadata>;
 	try {
 		inventory = readPdfEntries(doc);
 		const features = scanFeatures(doc);
 		signatures = features.signatures;
 		images = features.images;
 		metadataRefs = collectMetadataRefs(doc);
+		annotationFormFields = collectAnnotationFormMetadata(doc);
 	} catch (err) {
 		if (err instanceof CoreError) {
 			throw err;
@@ -100,7 +109,12 @@ export async function stripPdf(
 		}
 	}
 
-	const out = await doc.save({ useObjectStreams: true });
+	for (const field of annotationFormFields) {
+		field.dict.delete(field.key);
+	}
+
+	pruneUnreachableObjects(doc);
+	const out = await savePdf(doc);
 
 	const removed: Entry[] = [];
 	const retained: RetainedEntry[] = [];
