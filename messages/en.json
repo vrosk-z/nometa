@@ -301,7 +301,7 @@
 			"q3": "Does renaming a photo remove EXIF?",
 			"a3": "No. Renaming changes the filename, not the metadata stored inside the file.",
 			"q4": "Does cleaning reduce image quality?",
-			"a4": "For supported image formats, NoMeta removes metadata at the container level without re-encoding the pixels."
+			"a4": "No. For supported image formats, NoMeta removes metadata at the container level without re-encoding the pixels."
 		}
 	},
 	"FileMetadataPage": {
