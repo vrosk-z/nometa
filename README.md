@@ -25,6 +25,8 @@ Live demo: [meta.vrosk.duckdns.org](https://meta.vrosk.duckdns.org/#blue)
 </tr>
 </table>
 
+Screenshots above use the default blue theme; `docs/media/` also holds orange and green variants for every landing locale and polarity.
+
 ## Features
 
 - Single-file or batch drag-and-drop workspace; batch results download as one ZIP
