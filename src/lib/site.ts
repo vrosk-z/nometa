@@ -50,14 +50,14 @@ export function localizedMetadata(
 			description,
 			type: "website",
 			url: canonical,
-			siteName: "NoMeta by vrosk",
+			siteName: "NoMeta",
 			locale: locale === "ru" ? "ru_RU" : "en_US",
 			images: [
 				{
 					url: ogImage,
 					width: 1200,
 					height: 630,
-					alt: "NoMeta by vrosk: inspect and clean file metadata",
+					alt: "NoMeta: inspect and clean file metadata",
 				},
 			],
 		},

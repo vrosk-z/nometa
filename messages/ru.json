@@ -14,7 +14,7 @@
 		"colorGreen": "Зелёная"
 	},
 	"Footer": {
-		"productName": "NoMeta by vrosk",
+		"productName": "NoMeta",
 		"tagline": "Файлы не покидают ваш браузер.",
 		"portfolio": "Портфолио",
 		"github": "GitHub",
@@ -257,7 +257,7 @@
 	},
 	"Metadata": {
 		"home": {
-			"title": "NoMeta by vrosk | просмотр и удаление метаданных",
+			"title": "NoMeta | просмотр и удаление метаданных",
 			"description": "Проверяйте и очищайте метаданные JPEG, PNG, WebP, PDF и DOCX локально в браузере."
 		},
 		"exif": {

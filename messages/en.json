@@ -14,7 +14,7 @@
 		"colorGreen": "Green"
 	},
 	"Footer": {
-		"productName": "NoMeta by vrosk",
+		"productName": "NoMeta",
 		"tagline": "Files never leave your browser.",
 		"portfolio": "Portfolio",
 		"github": "GitHub",
@@ -257,7 +257,7 @@
 	},
 	"Metadata": {
 		"home": {
-			"title": "NoMeta by vrosk | see and remove file metadata",
+			"title": "NoMeta | see and remove file metadata",
 			"description": "Inspect and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files locally in your browser."
 		},
 		"exif": {
