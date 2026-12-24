@@ -4,7 +4,7 @@ Inspect, edit, and clean metadata from JPEG, PNG, WebP, PDF, and DOCX files in t
 
 Earlier demo built with AI assistance, UI refreshed. Published under MIT.
 
-Live demo: [meta.vrosk.duckdns.org](https://meta.vrosk.duckdns.org/#blue)
+Live demo: [nometa.vrosk.duckdns.org](https://nometa.vrosk.duckdns.org/#blue)
 
 <table>
 <tr>

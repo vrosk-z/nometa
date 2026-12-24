@@ -11,7 +11,7 @@ export type PagePath = (typeof PAGE_PATHS)[number];
 
 export function baseUrl(): string {
 	return (
-		process.env.NEXT_PUBLIC_BASE_URL ?? "https://meta.vrosk.duckdns.org"
+		process.env.NEXT_PUBLIC_BASE_URL ?? "https://nometa.vrosk.duckdns.org"
 	).replace(/\/$/, "");
 }
 

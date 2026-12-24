@@ -11,7 +11,7 @@ import {
 } from "../../src/lib/site";
 import { COLOR_THEMES, DEFAULT_COLOR_THEME } from "../../src/lib/theme";
 
-const BASE = "https://meta.vrosk.duckdns.org";
+const BASE = "https://nometa.vrosk.duckdns.org";
 
 describe("clean site URLs", () => {
 	it("uses the vrosk fallback origin", () => {
