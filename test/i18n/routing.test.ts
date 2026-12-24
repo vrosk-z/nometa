@@ -22,16 +22,6 @@ function request(
 	return new NextRequest(`http://localhost${path}`, { headers });
 }
 
-function redirectLocation(response: Response): {
-	pathname: string;
-	search: string;
-} {
-	const location = response.headers.get("location");
-	if (location === null) throw new Error("Expected a redirect response");
-	const url = new URL(location, "http://localhost");
-	return { pathname: url.pathname, search: url.search };
-}
-
 describe("prefix-free locale routing", () => {
 	it("configures unprefixed URLs with en as the default", () => {
 		expect(routing.locales).toEqual(["en", "ru"]);
@@ -86,29 +76,12 @@ describe("prefix-free locale routing", () => {
 		expect(invalidCookie.headers.get("content-language")).toBe("en");
 	});
 
-	it("redirects legacy /en and /ru URLs to clean paths and preserves query", () => {
-		const ruFaq = proxy(
-			request("/ru/faq?x=1", { acceptLanguage: "en-US,en;q=0.9" }),
+	it("does not rewrite or redirect prefixed paths", () => {
+		const prefixed = proxy(
+			request("/en/faq", { acceptLanguage: "en-US,en;q=0.9" }),
 		);
-		expect(ruFaq.status).toBe(307);
-		expect(redirectLocation(ruFaq)).toEqual({
-			pathname: "/faq",
-			search: "?x=1",
-		});
-		expect(ruFaq.headers.get("set-cookie")).toContain(
-			`${LOCALE_COOKIE_NAME}=ru`,
-		);
-
-		const enFaq = proxy(request("/en/faq", { acceptLanguage: "en" }));
-		expect(enFaq.status).toBe(307);
-		expect(redirectLocation(enFaq)).toEqual({ pathname: "/faq", search: "" });
-
-		const ruRoot = proxy(request("/ru", { acceptLanguage: "en" }));
-		expect(ruRoot.status).toBe(307);
-		expect(redirectLocation(ruRoot)).toEqual({ pathname: "/", search: "" });
-
-		const enRoot = proxy(request("/en", { acceptLanguage: "en" }));
-		expect(enRoot.status).toBe(307);
-		expect(redirectLocation(enRoot)).toEqual({ pathname: "/", search: "" });
+		expect(prefixed.status).toBe(200);
+		expect(prefixed.headers.get("location")).toBeNull();
+		expect(prefixed.headers.get("content-language")).toBe("en");
 	});
 });
