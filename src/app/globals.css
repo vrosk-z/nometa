@@ -293,6 +293,10 @@ html[data-theme="light"][data-color="green"] {
 		background-color: var(--surface);
 	}
 
+	.color-cycle {
+		display: none;
+	}
+
 	.color-swatch[aria-pressed="true"] {
 		background-color: var(--surface-muted);
 	}
@@ -328,6 +332,18 @@ html[data-theme="light"][data-color="green"] {
 
 	.theme-dot {
 		background-color: var(--ink);
+	}
+}
+
+@media (max-width: 720px) {
+	.color-switch {
+		display: none;
+	}
+
+	.color-cycle {
+		display: inline-flex;
+		width: 44px;
+		height: 44px;
 	}
 }
 

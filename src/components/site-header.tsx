@@ -20,6 +20,17 @@ const COLOR_LABEL_KEYS: Record<
 	green: "colorGreen",
 };
 
+function nextColorTheme(color: ColorTheme): ColorTheme {
+	switch (color) {
+		case "orange":
+			return "blue";
+		case "blue":
+			return "green";
+		case "green":
+			return "orange";
+	}
+}
+
 export function SiteHeader() {
 	const t = useTranslations("Header");
 	const locale = useLocale();
@@ -27,6 +38,7 @@ export function SiteHeader() {
 	const theme = useAppearanceTheme();
 	const color = useAppearanceColor();
 	const nextTheme: Polarity = theme === "dark" ? "light" : "dark";
+	const nextColor = nextColorTheme(color);
 
 	return (
 		<header className="bg-bg">
@@ -126,6 +138,18 @@ export function SiteHeader() {
 							</button>
 						))}
 					</div>
+					<button
+						type="button"
+						className="color-swatch color-cycle"
+						data-color={color}
+						aria-label={t("colorThemeAria", {
+							color: t(COLOR_LABEL_KEYS[nextColor]),
+						})}
+						title={t(COLOR_LABEL_KEYS[nextColor])}
+						onClick={() => applyColor(nextColor)}
+					>
+						<span className="color-dot" aria-hidden="true" />
+					</button>
 					<button
 						type="button"
 						className="color-swatch theme-toggle"
