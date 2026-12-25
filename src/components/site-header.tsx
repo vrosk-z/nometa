@@ -138,31 +138,33 @@ export function SiteHeader() {
 							</button>
 						))}
 					</div>
-					<button
-						type="button"
-						className="color-swatch color-cycle"
-						data-color={color}
-						aria-label={t("colorThemeAria", {
-							color: t(COLOR_LABEL_KEYS[nextColor]),
-						})}
-						title={t(COLOR_LABEL_KEYS[nextColor])}
-						onClick={() => applyColor(nextColor)}
-					>
-						<span className="color-dot" aria-hidden="true" />
-					</button>
-					<button
-						type="button"
-						className="color-swatch theme-toggle"
-						aria-label={t(
-							nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
-						)}
-						title={t(
-							nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
-						)}
-						onClick={() => applyTheme(nextTheme)}
-					>
-						<span className="color-dot theme-dot" aria-hidden="true" />
-					</button>
+					<div className="appearance-controls">
+						<button
+							type="button"
+							className="color-swatch color-cycle"
+							data-color={color}
+							aria-label={t("colorThemeAria", {
+								color: t(COLOR_LABEL_KEYS[nextColor]),
+							})}
+							title={t(COLOR_LABEL_KEYS[nextColor])}
+							onClick={() => applyColor(nextColor)}
+						>
+							<span className="color-dot" aria-hidden="true" />
+						</button>
+						<button
+							type="button"
+							className="color-swatch theme-toggle"
+							aria-label={t(
+								nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
+							)}
+							title={t(
+								nextTheme === "dark" ? "themeToggleDark" : "themeToggleLight",
+							)}
+							onClick={() => applyTheme(nextTheme)}
+						>
+							<span className="color-dot theme-dot" aria-hidden="true" />
+						</button>
+					</div>
 				</div>
 			</div>
 		</header>
